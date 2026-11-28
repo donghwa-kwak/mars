@@ -187,6 +187,23 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 .srcs{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
 .srcs button{border:0;background:none;padding:2px 0;text-align:left;color:var(--muted)}
 .srcs button:hover{color:var(--fg)}
+/* 연관성이 높은 자료 */
+ol.recs-grid{list-style:none;margin:0;padding:0}
+.rank{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:11px;font-weight:600;background:var(--fg);color:var(--bg)}
+.meter.sm{height:4px}
+.rec-line{margin:0;font-size:12.5px;line-height:1.55;padding:6px 8px;border-radius:7px;background:var(--surface-2);overflow-wrap:anywhere}
+.recs{padding:14px 16px;display:flex;flex-direction:column;gap:10px;border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.recs-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.recs-head b{font-size:14.5px}
+.recs-head .sub{flex-basis:100%;font-size:12.5px;color:var(--muted)}
+.recs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rec{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--surface)}
+.rec .ititle{font-size:14px}
+.rec-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.rec-why{margin:0;font-size:12.5px;color:var(--muted);line-height:1.55}
+.rec-act{display:flex;gap:6px;margin-top:auto}
+.lv{margin-left:auto;font-size:11px;font-weight:600;padding:1px 7px;border-radius:5px;white-space:nowrap}
+.lv.h{color:var(--accent);background:var(--accent-soft)} .lv.m{color:var(--muted);background:var(--surface-2)}
 .selbar{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--fg);color:var(--bg);box-shadow:var(--shadow);margin-top:12px}
 .selbar .btn{background:var(--bg);color:var(--fg);border-color:var(--bg)}
 .suggest{display:flex;flex-wrap:wrap;gap:8px}
@@ -325,6 +342,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
   .ucrumb{top:0;bottom:auto;max-width:100%}
   .ubar h1{font-size:15px}
   .gsearch .kbd{display:none}
+  .recs-grid{grid-template-columns:1fr}
   .flow .arrow,.flow .flow-sep{display:none}
   .flow .stage{flex:1 1 calc(33% - 6px);min-width:0}
   .failbox .acts2{margin-left:0}
@@ -420,7 +438,7 @@ var CATALOG={
   'SNS 캡처':{f:['jpg'],t:['성수동 카페 추천 캡처','데스크테리어 사진','브랜드 로고 레퍼런스','인플루언서 마케팅 사례 캡처']},
   '아이디어·메모':{f:['md'],t:['자료 정리 서비스 아이디어','사이드 프로젝트 후보','읽을 책 목록','블로그 글감']}}
 };
-var TAG_RULES=[['마케팅',['마케팅','광고','브랜드','이벤트','고객','구독','인플루언서']],['AI·검색',['AI','벡터','RAG','형태소','에이전트','자료 정리']],['데이터',['데이터','매출','시트','통계','재고','DB','리스트','조사','정리표']],['개발',['Docker','Three.js','운영체제','네트워크','알고리즘','ERP','DB','사이드 프로젝트']],['돈',['영수증','청구서','요금','가계부','연말정산','적금','카드','ETF','경비','예산','부동산','전세','관리비','명세서','장학금','실적']],['여행·출장',['제주','오사카','교토','항공권','숙소','출장']],['건강',['건강','처방','접종','치과','병원']],['계약',['계약','약관','보증','증권','비밀유지','약정']],['일정·마감',['일정','신청','범위','기말','중간고사','수강','만기','졸업']],['취향',['카페','라떼','데스크','책','로고','맛집']]];
+var TAG_RULES=[['마케팅',['마케팅','광고','브랜드','이벤트','고객','구독','인플루언서']],['AI·검색',['AI','벡터','RAG','형태소','에이전트','자료 정리']],['데이터',['데이터','매출','시트','통계','재고','DB','리스트','조사','정리표']],['개발',['Docker','Three.js','운영체제','네트워크','알고리즘','ERP','DB','사이드 프로젝트']],['돈',['영수증','청구서','요금','가계부','연말정산','적금','카드','ETF','경비','예산','부동산','전세','관리비','명세서','장학금','실적']],['여행·출장',['제주','오사카','교토','항공권','숙소','출장']],['건강',['건강','처방','접종','치과','병원']],['계약',['계약','약관','보증','증권','비밀유지','약정']],['일정·마감',['일정','신청','범위','기말','중간고사','수강','만기','졸업']],['취향',['카페','라떼','데스크','책','로고','맛집']],['고객사 A',['고객사 A','파일럿']],['전세·이사',['전세','이사','전입','확정일자']],['연말정산',['연말정산','세액공제','공제']],['검색 기술',['인덱스','pgvector','임베딩','형태소','하이브리드 검색','벡터']]];
 function tagsFor(t){var o=[];TAG_RULES.forEach(function(r){for(var i=0;i<r[1].length;i++){if(t.indexOf(r[1][i])>=0){o.push(r[0]);break;}}});return o;}
 
 /* 유형별 본문 템플릿 (실제 서비스: 변환기가 만든 표준 문서) */
@@ -447,6 +465,10 @@ var BODY={
  '아이디어·메모':function(t,a){return [[t, '떠오른 생각을 적어둔 메모', '- 다음에 해볼 것 3가지', '- 관련 자료 링크']];}
 };
 var OVERRIDE={
+ '교토 숙소 예약 확인서':[['교토 숙소 예약 확인서','오사카 여행 중 교토 2박 · 2026.12.20 ~ 12.22 · 예약 번호 58213','오사카에서 JR로 30분 · 체크인 15:00 · 무료 취소는 12.13까지']],
+ '외주 용역 계약 품의서':[['외주 용역 계약 품의서','문서번호: 경영-2611 · 시행일: 2026.11.03','내용: 고객사 A 파일럿 지원을 위한 외주 개발 용역 계약을 품의합니다.','계약 금액: 1,900만 원 · 기간: 2026.12 ~ 2027.03']],
+ '정보보안 수칙':[['정보보안 수칙','1. 고객사 자료는 사내 저장소에만 보관한다.','2. 고객사 보안 검토 요청이 오면 보안팀 체크리스트로 3일 안에 회신한다.','3. 외부 반출은 팀장 승인 후 암호화한다.']],
+ '신규 구독 서비스 제안서':[['신규 구독 서비스 제안서','목표: 2027년 기업용 구독 상품 출시','파일럿 후보: 고객사 A(3개 지점), 고객사 B'],['가격: 지점당 월 40만 원 · 해지율 목표 월 3% 이하','다음 단계: 고객사 A 파일럿 결과로 가격 확정']],
  '고객사 A 미팅 노트':[['고객사 A 미팅 노트','일시: 2026.10.16 14:00 · 장소: 고객사 본사 · 참석: 고객사 김 팀장, 우리 측 2명','안건: 2027년 도입 범위와 일정'],['결정 사항: 2027년 1월부터 3개 지점에서 파일럿을 시작한다. 계약 금액은 연 4,800만 원으로 합의했다.','할 일: 11월 말까지 파일럿 계획서 송부, 보안 검토 자료 준비']],
  '2027 마케팅 기획안':[['2027 마케팅 기획안','목표: 신규 가입 30% 증가 · 핵심 채널: 숏폼 영상, 인플루언서'],['참고 사례: 인플루언서 마케팅 사례 3건(뷰티 브랜드 B, 식품 브랜드 C, 앱 서비스 D)에서 전환율이 평균 2.4배 높았다.','예산: 1억 2천만 원 · 1분기 집중 집행']],
  '인플루언서 마케팅 사례 캡처':[['인플루언서 마케팅 사례 캡처','이미지 속 글자: "팔로워 3만 계정과 협업한 뒤 매출 2배"','AI 설명: 소규모 인플루언서 협업 성공 사례를 소개하는 게시물. 브랜드 B의 캠페인 수치가 담겨 있다.']],
@@ -499,6 +521,75 @@ function seedItems(){
   items.push({id:newId(),title:'IMG_4821',domain:'etc',type:'기타',fmt:'jpg',size:2400000,saved:TODAY-36e5*5,docDate:null,tags:['사진'],summaryShort:'흐릿한 사진 속 메모. 내용 일부만 읽힘',summaryLong:'손글씨 메모를 찍은 사진으로 보이며 날짜와 금액 일부만 읽힌다.',keyPoints:['판독 확신도 낮음'],pages:[['IMG_4821','이미지 속 글자: "11/2 ... 35,000"','AI 설명: 손글씨 메모 사진']],confidence:0.41,status:'done',aiExcluded:false,source:'folder',overrides:{},history:[],deleted:false});
 }
 seedItems();
+/* 추가 예시 자료: 서로 이어지는 8개 주제(고객사 A 파일럿, 오사카 여행, 전세·이사, 치과·의료비, DB 수업, AI 검색 프로젝트, 마케팅, 연말정산·투자).
+   주제 안에서는 카테고리·문서 종류가 달라도 내용이 이어지게 만들어 "연관성이 높은 자료"를 확인할 수 있게 한다.
+   [카테고리, 문서 종류, 제목, 형식, 저장일, 본문(쪽 배열) 또는 메모(Markdown 문자열)] */
+var EXTRA=[
+ ['work','기획·제안서','고객사 A 파일럿 계획서','docx','2026-11-20',[['고객사 A 파일럿 계획서','기간: 2027.01 ~ 2027.03 · 대상: 강남, 판교, 수원 3개 지점','목표: 지점별 업무 시간 20% 절감, 직원 만족도 4.0 이상'],['일정: 12월 지점 교육 → 1월 수원 지점 오픈 → 3월 결과 보고','위험: 고객사 보안 검토 지연, 외주 개발 일정']]],
+ ['work','계약서','고객사 A 파일럿 계약서 초안','hwp','2026-11-25',[['고객사 A 파일럿 계약서 초안','계약 금액: 연 4,800만 원(파일럿 3개월은 1,200만 원)','특약: 파일럿 결과가 목표에 못 미치면 본계약을 하지 않을 수 있다'],['보안: 고객사 보안 검토를 통과한 뒤 데이터를 연동한다']]],
+ ['work','매뉴얼·가이드','고객사 보안 검토 체크리스트','xlsx','2026-11-12',[['고객사 보안 검토 체크리스트','항목: 개인정보 암호화, 접근 권한, 로그 보관 1년, 외부 반출 금지','고객사 A 제출 기한: 11월 29일 · 담당: 보안팀']]],
+ ['work','회의록','파일럿 킥오프 회의록','docx','2026-11-26',[['파일럿 킥오프 회의록','참석: 고객사 A 김 팀장, 지점장 3명, 우리 측 4명','결정 사항: 수원 지점부터 1월 6일 오픈, 지점 교육은 12월 둘째 주'],['할 일: 지점 교육 자료 완성(박민지), 외주 개발 일정 확인(이준호)']]],
+ ['work','발표자료','지점 교육 자료','pptx','2026-11-27',[['지점 교육 자료','1. 새 시스템 소개 2. 하루 업무 흐름 3. 자주 묻는 질문','교육 일정: 12월 9일 강남, 10일 판교, 11일 수원 지점 · 고객사 A 파일럿 대비']]],
+ ['work','SNS 캡처','고객사 A 담당자 카톡 캡처','jpg','2026-11-18',[['고객사 A 담당자 카톡 캡처','이미지 속 글자: "보안 검토 서류는 29일까지 보내주세요. 파일럿 오픈은 수원 지점 먼저 하죠"','AI 설명: 고객사 A 김 팀장과 나눈 카카오톡 대화 캡처']]],
+ ['work','공문·품의','외주 개발사 견적서','pdf','2026-10-28',[['외주 개발사 견적서','공급자: 한빛소프트 · 견적 금액 1,900만 원(부가세 별도)','범위: 지점용 화면 개발, 고객사 A 시스템 연동, 3개월 유지보수']]],
+
+ ['life','여행·예약','오사카 여행 일정표','md','2026-11-10',[['오사카 여행 일정표','12/19 인천 → 간사이 공항, 난바 숙소','12/20 ~ 12/22 교토 료칸 2박, 12/23 유니버설 스튜디오, 12/24 귀국']]],
+ ['life','여행·예약','유니버설 스튜디오 재팬 티켓','pdf','2026-11-14',[['유니버설 스튜디오 재팬 티켓','이용일: 2026.12.23 · 1일권 2매 · 익스프레스 패스 4','오사카 난바에서 JR 유메사키선으로 이동']]],
+ ['life','금융·세금','해외 여행자 보험 증권','pdf','2026-11-15',[['해외 여행자 보험 증권','보험 기간: 2026.12.19 ~ 12.24 · 여행지: 일본 오사카, 교토','보장: 해외 의료비 3,000만 원, 휴대품 손해 50만 원']]],
+ ['life','영수증·청구서','엔화 환전 영수증','jpg','2026-11-16',[['엔화 환전 영수증','이미지 속 글자: "JPY 100,000 · 적용 환율 912.4원 · 우대 90%"','AI 설명: 오사카 여행 경비로 엔화를 환전한 은행 영수증 사진']]],
+ ['etc','SNS 캡처','교토 료칸 추천 캡처','jpg','2026-10-22',[['교토 료칸 추천 캡처','이미지 속 글자: "교토 아라시야마 료칸 BEST 3 · 노천탕, 가이세키"','AI 설명: 교토 숙소 후보를 소개한 인스타그램 게시물']]],
+ ['etc','영상','오사카 3박4일 브이로그','yt','2026-10-25',[['오사카 3박4일 브이로그','00:00 간사이 공항 도착 · 05:30 난바 맛집 · 14:10 유니버설 스튜디오 · 21:00 교토 료칸','설명 요약: 오사카와 교토를 함께 도는 동선과 교통 패스 팁']]],
+ ['life','금융·세금','오사카 여행 경비 정산','xlsx','2026-11-21',[['오사카 여행 경비 정산','항공 62만 원, 숙소(난바·교토 료칸) 88만 원, 유니버설 스튜디오 24만 원','엔화 환전 10만 엔, 여행자 보험 2만 3천 원 · 1인당 정산 금액 97만 원']]],
+
+ ['life','계약서','이사 업체 견적서','pdf','2025-02-27',[['이사 업체 견적서','포장이사 · 이사일 2025.03.15 · 마포구 전세 집으로 이동','견적 금액 145만 원 · 에어컨 이전 설치 포함']]],
+ ['life','증명서·증권','전입신고 확정일자 확인서','pdf','2025-03-17',[['전입신고 확정일자 확인서','주소: 서울 마포구 · 전입일 2025.03.17','확정일자를 받아 전세 보증금 3억 원의 우선변제권을 확보함']]],
+ ['life','증명서·증권','전세보증보험 가입 확인서','pdf','2025-04-02',[['전세보증보험 가입 확인서','보증 기관: 주택도시보증공사 · 보증 금액 3억 원','보증 기간: 2025.04.02 ~ 2027.03.14(전세 계약 만료일까지)']]],
+ ['etc','기사','전세 사기 예방 체크리스트 기사','url','2025-02-10',[['전세 사기 예방 체크리스트 기사','계약 전 등기부 확인, 전입신고와 확정일자는 잔금 당일에','전세보증보험 가입 가능 여부를 먼저 확인할 것']]],
+ ['life','영수증·청구서','집 수리 영수증','jpg','2025-06-08',[['집 수리 영수증','이미지 속 글자: "욕실 수전 교체 · 120,000원"','AI 설명: 마포구 전세 집 욕실 수리비 영수증. 집주인과 반반 부담하기로 함']]],
+ ['life','아이디어·메모','전세 만기 준비 메모','note','2026-11-05','# 전세 만기 준비 메모\n\n- [ ] 2027년 1월까지 집주인에게 갱신 여부 알리기\n- [ ] 전세보증보험 보증 기간 확인\n- [x] 마포구 근처 전세 시세 알아보기\n\n**전세 계약 만료:** 2027.03.14'],
+
+ ['life','영수증·청구서','치과 신경치료 영수증','jpg','2026-11-06',[['치과 신경치료 영수증','기관: 밝은미소치과 · 진료일 2026.11.06','본인 부담금 182,000원 · 신경치료 1회차']]],
+ ['life','영수증·청구서','치과 크라운 영수증','pdf','2026-11-20',[['치과 크라운 영수증','기관: 밝은미소치과 · 크라운 1개 450,000원','치료 계획서 기준으로 남은 비용 없음']]],
+ ['life','금융·세금','실손보험 청구 내역','pdf','2026-11-22',[['실손보험 청구 내역','청구 항목: 밝은미소치과 신경치료·크라운 · 청구 금액 632,000원','지급 예정 금액 412,000원(비급여 자기부담 제외)']]],
+ ['life','건강·의료','건강검진 재검 안내문','pdf','2026-09-25',[['건강검진 재검 안내문','총콜레스테롤 238mg/dL로 경계 · 3개월 뒤 재검 권장','생활 습관: 주 3회 유산소 운동, 포화지방 줄이기']]],
+ ['etc','기사','콜레스테롤 낮추는 식단 기사','url','2026-10-02',[['콜레스테롤 낮추는 식단 기사','귀리, 견과류, 등푸른 생선이 LDL 콜레스테롤을 낮추는 데 도움','유산소 운동을 주 150분 이상 하면 효과가 커진다']]],
+ ['etc','영상','30분 유산소 홈트','yt','2026-10-04',[['30분 유산소 홈트','00:00 준비 운동 · 03:00 인터벌 · 25:00 마무리 스트레칭','설명 요약: 콜레스테롤과 체지방 관리를 위해 집에서 하는 유산소 운동']]],
+ ['life','금융·세금','연말정산 의료비 공제 메모','note','2026-11-24','# 연말정산 의료비 공제 메모\n\n- 밝은미소치과 신경치료·크라운 632,000원\n- 실손보험 지급액 412,000원은 의료비 공제에서 빼야 함\n- [ ] 병원 영수증 모아서 국세청 간소화 자료와 비교'],
+
+ ['school','강의자료','DB 정규화 강의노트','pdf','2026-09-17',[['DB 정규화 강의노트','제1정규형부터 BCNF까지 · 함수 종속과 이상 현상','예제: 수강신청 테이블을 학생·과목·수강 테이블로 분해']]],
+ ['school','강의자료','DB 인덱스와 B-트리','pptx','2026-10-08',[['DB 인덱스와 B-트리','인덱스는 검색을 빠르게 하지만 쓰기 비용이 늘어난다','B-트리, 해시 인덱스, 복합 인덱스 비교']]],
+ ['school','과제','SQL 조인 실습 과제','docx','2026-10-15',[['SQL 조인 실습 과제','수강신청 데이터로 INNER JOIN, LEFT JOIN 쿼리 10개 작성','제출 기한: 2026.10.29 23:59']]],
+ ['school','시험','DB 중간고사 기출 정리','md','2026-10-20',[['DB 중간고사 기출 정리','정규화 단계 판별, B-트리 인덱스 탐색 횟수, 조인 결과 행 개수 계산','작년 기출에서 BCNF 분해 문제가 2번 나옴']]],
+ ['etc','영상','인덱스 10분 정리 영상','yt','2026-10-09',[['인덱스 10분 정리 영상','00:00 인덱스가 필요한 이유 · 03:20 B-트리 구조 · 07:40 복합 인덱스 순서','설명 요약: DB 인덱스를 처음 배우는 사람을 위한 설명']]],
+ ['school','회의록','DB 팀 프로젝트 회의 메모','note','2026-11-13','# DB 팀 프로젝트 회의 메모\n\n주제: 수강신청 시스템 설계\n\n- [x] ERD 초안(정규화 BCNF까지)\n- [ ] 인덱스 설계와 조인 쿼리 성능 비교\n- [ ] 12월 4일 발표 자료'],
+
+ ['etc','기사','pgvector로 벡터 검색 만들기','url','2026-10-30',[['pgvector로 벡터 검색 만들기','PostgreSQL 확장 pgvector로 임베딩을 저장하고 HNSW 인덱스로 빠르게 찾는 방법','키워드 검색과 섞는 하이브리드 검색 예제 포함']]],
+ ['etc','기사','bge-m3 한국어 임베딩 모델 소개','url','2026-11-02',[['bge-m3 한국어 임베딩 모델 소개','다국어 임베딩 모델 bge-m3는 한국어 문서 검색에서 성능이 좋다','1024차원 벡터 · 로컬 PC에서 무료로 실행 가능']]],
+ ['etc','아이디어·메모','Kiwi 형태소 분석기 사용법','note','2026-11-08','# Kiwi 형태소 분석기 사용법\n\n- pip install kiwipiepy\n- 한국어 문장을 형태소로 나눠 키워드 검색 색인에 저장\n- PostgreSQL tsvector에 넣으면 한국어 검색 정확도가 올라감'],
+ ['etc','영상','Docker Compose로 PostgreSQL 띄우기','yt','2026-11-09',[['Docker Compose로 PostgreSQL 띄우기','00:00 docker-compose.yml 작성 · 06:10 pgvector 이미지 · 12:30 볼륨 백업','설명 요약: 집 PC에서 PostgreSQL과 pgvector를 Docker로 실행하는 방법']]],
+ ['etc','아이디어·메모','3D 지도 화면 아이디어','note','2026-11-27','# 3D 지도 화면 아이디어\n\n- Three.js로 자료를 점으로 배치\n- 카테고리 → 문서 종류 → 자료 순으로 들어가기\n- [ ] 의미 지도: bge-m3 임베딩을 UMAP으로 3차원에'],
+ ['school','논문·참고문헌','하이브리드 검색 성능 비교 논문','pdf','2026-10-18',[['하이브리드 검색 성능 비교 논문','BM25 키워드 검색과 벡터 검색을 RRF로 합치면 상위 10건 적중률이 12% 올랐다','한국어 데이터셋에서는 형태소 분석 여부가 성능 차이를 만들었다']]],
+
+ ['work','보고서','숏폼 광고 성과 리포트','pdf','2026-11-03',[['숏폼 광고 성과 리포트','10월 숏폼 광고 3편 · 조회수 182만 · 가입 전환율 2.1%','인플루언서 협업 영상의 전환율이 자체 제작보다 2.4배 높음']]],
+ ['work','계약서','인플루언서 협업 계약서','hwp','2026-11-11',[['인플루언서 협업 계약서','협업 기간: 2027.01 ~ 2027.03 · 숏폼 영상 6편','광고 표시 의무와 2차 활용 범위 명시']]],
+ ['etc','기사','경쟁사 브랜드 캠페인 분석 기사','url','2026-10-27',[['경쟁사 브랜드 캠페인 분석 기사','경쟁사 B가 숏폼과 인플루언서 중심 캠페인으로 신규 가입 40% 증가','브랜드 메시지를 한 문장으로 줄인 것이 효과적이었다']]],
+ ['work','기획·제안서','2027 SNS 콘텐츠 캘린더','xlsx','2026-11-19',[['2027 SNS 콘텐츠 캘린더','1월 신년 캠페인, 2월 인플루언서 협업 숏폼, 3월 구독 할인 이벤트','채널별 업로드 주기: 숏폼 주 3회, 블로그 주 1회']]],
+ ['work','매뉴얼·가이드','브랜드 가이드라인','pdf','2026-08-14',[['브랜드 가이드라인','로고 여백, 주 색상, 금지 사례','인플루언서 협업 때 브랜드 메시지와 로고 사용 규칙']]],
+
+ ['life','금융·세금','신용카드 사용액 정리','xlsx','2026-11-01',[['신용카드 사용액 정리','1~10월 사용액 1,820만 원 · 연말정산 소득공제 문턱 넘김','의료비와 교통비는 따로 공제 항목으로 분리']]],
+ ['etc','기사','ETF 월 적립 투자 가이드 기사','url','2026-09-12',[['ETF 월 적립 투자 가이드 기사','적금 만기 자금을 ETF에 나눠 넣는 방법','연금저축 계좌로 사면 세액공제를 받을 수 있다']]],
+ ['life','금융·세금','연금저축 세액공제 메모','note','2026-11-15','# 연금저축 세액공제 메모\n\n- 연 600만 원까지 세액공제 16.5%\n- 적금 만기 자금 일부를 연금저축 ETF로\n- [ ] 12월 말까지 추가 납입 결정']
+];
+EXTRA.forEach(function(e){
+  var ts=Date.parse(e[4]+'T09:00:00Z'), isNote=typeof e[5]==='string';
+  var text=isNote?e[5]:'', pages=isNote?pagesFromText(e[5]):e[5];
+  var flat=[].concat.apply([],pages), plain=isNote?plainOf(text):flat.slice(1,3).join(' ');
+  var lead=isNote?plain:(flat[1]||e[2]);
+  var tags=tagsFor(e[2]+' '+flat.join(' ')); if(!tags.length) tags=[e[1].split('·')[0]];
+  items.push({id:newId(),title:e[2],domain:e[0],type:e[1],fmt:e[3],size:isNote?text.length:Math.floor(30000+rand()*2e6),saved:ts,docDate:ts,
+    tags:tags.slice(0,4),summaryShort:lead.length>60?lead.slice(0,58)+'…':lead,summaryLong:plain.slice(0,240),keyPoints:['핵심 내용 요약'],pages:pages,text:text,
+    confidence:0.8+rand()*0.18,status:'done',aiExcluded:false,source:isNote?'write':pick(['upload','upload','paste','kakao']),overrides:{},history:[],deleted:false});
+});
 /* 예시 메모: 직접 쓰고 고칠 수 있는 텍스트 자료 */
 var MEMO={
  '자료 정리 서비스 아이디어':'# 자료 정리 서비스 아이디어\n\n드롭만 하면 AI가 알아서 정리해 주는 나만의 검색엔진.\n\n- 카톡·스크린샷·PDF를 한 곳에\n- 3D 지도로 둘러보기\n- [x] 비슷한 서비스 조사\n- [ ] 0단계 개발 시작',
@@ -860,10 +951,16 @@ document.addEventListener('paste',function(e){
 var SYN={'돈':['영수증','청구서','요금','금액','가계부','결제'],'병원비':['병원','진료비','치과','본인 부담금'],'마케팅':['광고','브랜드','캠페인','인플루언서'],'사례':['사례','성공'],'여행':['제주','오사카','교토','항공권','숙소'],'미팅':['회의','미팅'],'회의':['회의록','미팅'],'시험':['중간고사','기말','시험 범위','기출'],'계약':['계약서','약관','증권','보증금'],'ai':['AI','에이전트','RAG','벡터'],'결정':['결정 사항','합의'],'해지':['해지율','해지'],'만료':['만료','계약 기간','만기']};
 var STOP=['찾아줘','보여줘','관련','자료','저장한','지난번','거','것','좀','다','있는','했던','본','나','내','정리해줘','알려줘','언제야','어디','뭐였지','요약해줘'];
 var JOSA=/(으로|에서|에게|까지|부터|하고|이랑|은|는|이|가|을|를|에|의|로|와|과|도|만|야)$/;
+/* 조사처럼 끝나는 명사(치과, 성과, 결과 …)는 자르지 않고, 자른 뒤 한 글자만 남으면 원래 말을 쓴다.
+   실제 서비스에서는 Kiwi 형태소 분석기가 이 일을 한다 */
+function stripJosa(w){
+  if(/(치과|성과|결과|효과|학과|교과|외과|내과|사과|문과|이과)$/.test(w)) return w;
+  var b=w.replace(JOSA,''); return b.length>=2?b:w;
+}
 function parseQuery(q){
   var f={period:null,fmt:null,domain:null}; var words=q.trim().split(/\s+/).filter(Boolean); var toks=[];
   words.forEach(function(w){
-    var b=w.replace(JOSA,'');
+    var b=stripJosa(w);
     if(/^지난달|^저번달/.test(w)) f.period={label:'2026.10',from:Date.UTC(2026,9,1),to:Date.UTC(2026,10,1)};
     else if(/^이번달/.test(w)) f.period={label:'2026.11',from:Date.UTC(2026,10,1),to:Date.UTC(2026,11,1)};
     else if(/^올해/.test(w)) f.period={label:'2026년',from:Date.UTC(2026,0,1),to:Date.UTC(2027,0,1)};
@@ -874,7 +971,8 @@ function parseQuery(q){
     else if(/^(사진|캡처|스크린샷|이미지)/.test(b)) f.fmt={label:'이미지',v:['jpg']};
     else if(/^(유튜브)/.test(b)) f.fmt={label:'유튜브',v:['yt']};
     else if(/^회사$/.test(b)) f.domain='work'; else if(/^학교$/.test(b)) f.domain='school'; else if(/^생활$/.test(b)) f.domain='life';
-    else if(STOP.indexOf(w)<0 && STOP.indexOf(b)<0 && b.length) toks.push(b);
+    /* 한 글자 검색어(예: 고객사 A의 A)는 거의 모든 자료에 들어 있어 검색 조건으로 쓰지 않는다 */
+    else if(STOP.indexOf(w)<0 && STOP.indexOf(b)<0 && b.length>=2) toks.push(b);
   });
   return {f:f,toks:toks};
 }
@@ -903,8 +1001,12 @@ function search(q){
   res.sort(function(a,b){return b.score-a.score || b.it.saved-a.it.saved;});
   return {P:P,res:res};
 }
+/* 한 번에 바꿔야 이미 넣은 <mark> 태그 안의 글자(예: a)가 다시 바뀌지 않는다 */
 function hl(text,terms){
-  var out=esc(text); terms.forEach(function(t){ if(!t) return; var re=new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'); out=out.replace(re,function(m){return '<mark>'+m+'</mark>';}); }); return out;
+  var list=(terms||[]).filter(function(t){return t && String(t).length>=2;}).map(function(t){return esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).sort(function(a,b){return b.length-a.length;});
+  if(!list.length) return esc(text);
+  var re=new RegExp('('+list.join('|')+')','gi');
+  return esc(text).replace(re,'<mark>$1</mark>');
 }
 function bestSnippet(it,terms){
   var best=null,bs=-1;
@@ -913,12 +1015,111 @@ function bestSnippet(it,terms){
   var lw=LOCW[it.fmt]||'쪽'; var loc = lw==='쪽'||lw==='슬라이드' ? (best.page+1)+lw : lw==='시트' ? '시트 '+(best.page+1) : lw;
   return {text:best.p,loc:loc};
 }
+/* ---- 연관성이 높은 자료: 검색한 자료와 제목·본문 내용이 비슷한 자료를 연관도 순으로 ----
+   실제 서비스: 결과 자료의 임베딩으로 이웃 후보 20개를 뽑고, Claude가 제목과 본문을 읽어 연관도와 근거를 매긴다.
+   프로토타입: 제목(가중치 2)과 본문 전체를 단어로 나눠 TF-IDF 벡터를 만들고, 검색한 자료들과의 코사인 유사도로 순위를 매긴다.
+   흔한 단어와 문서 양식 단어(예: 게재일, 1일차)는 근거에서 뺀다. */
+var recState={opened:{},dismissed:{}};
+var DFcache={v:-1,m:null};
+var SPLIT=/[\s·,.()\[\]:;"'“”‘’\/~\-–—!?#*>|]+/;
+function wordsOf(s){
+  var out=[];
+  String(s).split(SPLIT).forEach(function(w){ w=stripJosa(w); if(w.length<2||/^[\d,.%]+$/.test(w)||/^\d+(월|일|년|주차|장|시|분|만|억|원|개|명|번|차|박|쪽)$/.test(w)||STOP.indexOf(w)>=0) return; out.push(w); });
+  return out;
+}
+function bodyOf(it){ return isText(it)? textOf(it) : [].concat.apply([],it.pages).filter(function(p){return p!=='TABLE';}).join('\n'); }
+function rawTerms(it){ var set={}; wordsOf(it.title+' '+bodyOf(it)).forEach(function(w){set[w]=1;}); return set; }
+function docFreq(){
+  if(DFcache.v===state.dataVersion) return DFcache.m;
+  var m={df:{},tf:{},tt:{},tc:{},n:0,vec:{}};
+  done().forEach(function(it){ m.n++; m.tc[it.type]=(m.tc[it.type]||0)+1; var t=m.tf[it.type]=m.tf[it.type]||{}, tt=m.tt[it.type]=m.tt[it.type]||{}; Object.keys(rawTerms(it)).forEach(function(w){ m.df[w]=(m.df[w]||0)+1; t[w]=(t[w]||0)+1; if(it.title.indexOf(w)>=0) tt[w]=(tt[w]||0)+1; }); });
+  DFcache={v:state.dataVersion,m:m}; return m;
+}
+/* 문서 형식을 나타내는 단어는 내용이 비슷하다는 근거가 아니다 */
+var FORMWORDS={};
+['기사','리스트','목록','보고서','회의록','계약서','영수증','청구서','명세서','정리','자료','메모','캡처','사진','영상','강의','노트','강의노트','공지','양식','신청서','확인서','안내문','슬라이드','시트','결과','계획서','품의서','품의','공문','가이드','매뉴얼','기획안','제안서','운영안','기획서','일정표','결과표','증권','보증서','약관','e-티켓','설명','메모','문서','파일','글자','이미지','AI','속','요약','우리','기준일','항목별','전월','대비','총액','합계','만들기','신청','방법','소개','조사'].forEach(function(w){FORMWORDS[w]=1;});
+/* 너무 흔한 단어(전체 자료의 10% 넘게 등장)는 뺀다.
+   양식 단어: 같은 종류 문서 3개 이상의 본문에 되풀이되지만 그 종류의 제목에는 2개 미만으로만 나오는 단어(예: 게재일, 1일차) */
+function usable(w,it,d){ if(FORMWORDS[w]) return false; var n=d.df[w]||0, t=d.tf[it.type]||{}, tt=d.tt[it.type]||{}, k=t[w]||0;
+  return n>0 && n<=Math.max(6,d.n*0.1) && !(k>=3 && (tt[w]||0)<2); }
+/* 자료 하나를 제목×2 + 본문 단어의 TF-IDF 벡터로 */
+function vecOf(it){
+  var d=docFreq(), key=it.id+'|'+state.dataVersion+'|'+it.title.length+'|'+bodyOf(it).length;
+  if(d.vec[it.id] && d.vec[it.id].key===key) return d.vec[it.id];
+  var tf={};
+  wordsOf(it.title).forEach(function(w){ tf[w]=(tf[w]||0)+2; });
+  wordsOf(bodyOf(it)).forEach(function(w){ tf[w]=(tf[w]||0)+1; });
+  var v={}, norm=0;
+  Object.keys(tf).forEach(function(w){ if(!usable(w,it,d)) return; var x=(1+Math.log(tf[w]))*Math.log((d.n+1)/(d.df[w]||1)); v[w]=x; norm+=x*x; });
+  norm=Math.sqrt(norm)||1; Object.keys(v).forEach(function(w){ v[w]/=norm; });
+  return d.vec[it.id]={key:key,v:v};
+}
+function cosine(a,b){ var s=0; for(var w in a){ if(b[w]) s+=a[w]*b[w]; } return s; }
+function recommend(q,res){
+  var opened=(recState.opened[q]||[]).map(byId).filter(function(i){return i && !i.deleted;});
+  var anchors=opened.map(function(it){return {it:it,w:1.5,opened:true};});
+  var top=res.length?res[0].score:0;
+  res.filter(function(r){return r.score>=top*0.5;}).slice(0,4).forEach(function(r){ if(opened.indexOf(r.it)<0) anchors.push({it:r.it,w:1,opened:false}); });
+  if(!anchors.length) return [];
+  /* 검색 의도 벡터 = 기준 자료 벡터들의 가중 합 */
+  var intent={}, n2=0;
+  anchors.forEach(function(a){ a.v=vecOf(a.it).v; for(var w in a.v) intent[w]=(intent[w]||0)+a.v[w]*a.w; });
+  for(var w in intent) n2+=intent[w]*intent[w]; n2=Math.sqrt(n2)||1; for(var w2 in intent) intent[w2]/=n2;
+  var inRes={}; res.forEach(function(r){inRes[r.it.id]=1;});
+  var out=[];
+  done().forEach(function(c){
+    if(inRes[c.id] || recState.dismissed[q+'|'+c.id]) return;
+    var cv=vecOf(c).v, sim=cosine(cv,intent);
+    if(sim<0.08) return;
+    var best=null; anchors.forEach(function(a){ if(a.it===c) return; var s=cosine(cv,a.v); if(!best||s>best.s) best={s:s,a:a}; });
+    if(!best) return;
+    /* 근거 단어: 후보와 가장 비슷한 기준 자료 사이에서 유사도에 가장 많이 기여한 단어 */
+    var words=Object.keys(cv).filter(function(w){return best.a.v[w];}).sort(function(x,y){return cv[y]*best.a.v[y]-cv[x]*best.a.v[x];}).slice(0,3);
+    /* 근거 단어가 둘 이상일 때만 보여준다(단어 하나 겹침은 우연인 경우가 많다) */
+    if(words.length<2) return;
+    out.push({it:c,sim:sim,a:best.a,words:words});
+  });
+  out.sort(function(x,y){return y.sim-x.sim;});
+  return out.slice(0,4).map(function(r){
+    var c=r.it, body=bodyOf(c), inTitle=r.words.filter(function(w){return c.title.indexOf(w)>=0;});
+    /* 본문에서 근거 단어가 처음 나오는 문장을 짧게 */
+    var line='', bestHits=0;
+    String(body).split(/\n+/).forEach(function(p){
+      var clean=p.replace(/^[#>\-*\s]+|\[[ xX]\]\s*/g,'').trim(); if(!clean || clean===c.title) return;
+      var hits=r.words.filter(function(w){return clean.indexOf(w)>=0;}).length;
+      if(hits>bestHits){ bestHits=hits; line=clean; }
+    });
+    if(line.length>70) line=line.slice(0,68)+'…';
+    var pct=Math.min(99,Math.round(Math.sqrt(r.sim)*100));
+    return {it:c,pct:pct,words:r.words,inTitle:inTitle.length>0,anchor:r.a.it,fromOpened:r.a.opened,line:line};
+  });
+}
+function renderRecs(q,res){
+  var R=recommend(q,res); if(!R.length) return '';
+  var anyOpened=R.some(function(r){return r.fromOpened;});
+  var h='<section class="card recs" aria-label="연관성이 높은 자료"><div class="recs-head"><b>연관성이 높은 자료 '+R.length+'개</b><span class="ai-label">AI 분석 · 예시</span>'+
+    '<span class="sub">'+(anyOpened?'방금 열어본 자료':'검색한 자료')+'와 제목·본문 내용이 비슷한 순서대로 보여줘요. 검색어와 직접 맞지 않아 목록에는 없던 자료예요.</span></div><ol class="recs-grid">';
+  R.forEach(function(r,i){
+    h+='<li class="rec"><div class="rec-top"><span class="rank" aria-label="'+(i+1)+'위">'+(i+1)+'</span>'+domChip(r.it.domain)+'<span class="when">'+esc(r.it.type)+'</span>'+
+      '<span class="lv '+(r.pct>=55?'h':'m')+'">연관도 '+r.pct+'%</span></div>'+
+      '<div class="meter sm" aria-hidden="true"><i style="width:'+r.pct+'%"></i></div>'+
+      '<button class="ititle" type="button" data-open="'+r.it.id+'">'+hl(r.it.title,r.words)+'</button>'+
+      '<p class="rec-why">\''+esc(r.anchor.title)+'\'와(과) '+(r.inTitle?'제목·본문':'본문')+'에서 '+r.words.map(function(w){return '\''+esc(w)+'\'';}).join(', ')+' 내용이 비슷해요</p>'+
+      (r.line?'<p class="rec-line">'+hl(r.line,r.words)+'</p>':'')+
+      '<div class="rec-act"><button class="btn sm" type="button" data-open="'+r.it.id+'">열기</button><button class="btn sm ghost" type="button" data-norel="'+r.it.id+'">관련 없음</button></div></li>';
+  });
+  return h+'</ol></section>';
+}
+function markOpened(q,id){
+  var a=recState.opened[q]=(recState.opened[q]||[]).filter(function(x){return x!==id;});
+  a.unshift(id); if(a.length>3) a.length=3;
+}
 function renderSearch(v){
   var q=state.q;
   var h='<div class="wrap">';
   if(!q){
     h+='<div><h1 class="vt">무엇을 찾고 있나요?</h1><p class="vsub">파일 이름을 몰라도 됩니다. 기억나는 내용, 시기, 형식을 섞어서 물어보세요.</p></div>';
-    h+='<div class="suggest">'+['지난달 고객사 미팅에서 정한 거','마케팅 사례','전세 계약 만료','올해 병원비 영수증','운영체제 시험 범위','엑셀 매출','해지율'].map(function(s){return '<button type="button" data-q="'+esc(s)+'">'+esc(s)+'</button>';}).join('')+'</div>';
+    h+='<div class="suggest">'+['지난달 고객사 미팅에서 정한 거','환전','확정일자','실손보험','DB 인덱스','pgvector','연말정산 공제','오사카 여행','치과 비용'].map(function(s){return '<button type="button" data-q="'+esc(s)+'">'+esc(s)+'</button>';}).join('')+'</div>';
     h+='<div class="note">입력한 단어뿐 아니라 뜻이 비슷한 자료도 함께 찾습니다. AI 사용 한도에 걸려도 검색은 계속 됩니다.</div></div>';
     v.innerHTML=h; $$('[data-q]',v).forEach(function(b){b.onclick=function(){setQuery(b.dataset.q);};}); return;
   }
@@ -936,6 +1137,7 @@ function renderSearch(v){
   if(state.aiPaused && state.mode!=='find') h+='<div class="banner"><b>AI 한도에 도달했습니다.</b> 요약과 AI 답변은 한도가 풀리면 다시 됩니다. 검색 목록은 그대로 볼 수 있어요.</div>';
   if(state.mode==='ans' && !state.aiPaused) h+=renderAnswer(q,res);
   if(state.mode==='sum' && !state.aiPaused) h+=renderSummary(res);
+  if(res.length) h+=renderRecs(q,res);
   if(!res.length){
     h+='<section class="card"><div class="empty"><b style="color:var(--fg)">저장된 자료에서 찾지 못했습니다.</b><br>다른 표현으로 물어보거나 필터를 풀어보세요. 추측해서 답하지 않습니다.</div></section>';
   }else{
@@ -954,7 +1156,12 @@ function renderSearch(v){
   h+='</div></div></div>';
   v.innerHTML=h;
   $$('[data-mode]',v).forEach(function(b){b.onclick=function(){state.mode=b.dataset.mode;renderSearch(v);};});
-  $$('[data-open]',v).forEach(function(b){b.onclick=function(){openDrawer(b.dataset.open);};});
+  /* 결과나 추천을 열면 그 자료를 기준으로 추천을 다시 계산한다 */
+  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open, sc=v.scrollTop; markOpened(q,id); renderSearch(v); v.scrollTop=sc; openDrawer(id); };});
+  $$('[data-norel]',v).forEach(function(b){b.onclick=function(){
+    var id=b.dataset.norel, it=byId(id), key=q+'|'+id; recState.dismissed[key]=true; renderSearch(v);
+    toast('이 검색에서는 \''+it.title+'\'을(를) 연관 자료로 보여주지 않을게요','되돌리기',function(){ delete recState.dismissed[key]; if(state.route==='search') renderSearch($('#view')); });
+  };});
   $$('[data-cite]',v).forEach(function(b){b.onclick=function(){openDrawer(b.dataset.cite);};});
   $$('[data-fdom]',v).forEach(function(c){c.onchange=function(){state.filters.domain[c.dataset.fdom]=c.checked;renderSearch(v);};});
   $('#ftype').onchange=function(){state.filters.type=this.value;renderSearch(v);};
