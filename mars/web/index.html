@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MARS · 생성형 AI 기반 개인 자료 자동 분류·검색 시스템</title>
+<link rel="stylesheet" href="app.css?v=347eecac">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="주 메뉴">
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5" fill="var(--accent)"/><circle cx="16" cy="16" r="11" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="27" cy="16" r="2.4" fill="var(--d-life)"/><circle cx="8" cy="8.5" r="2.4" fill="var(--d-work)"/><circle cx="9" cy="24" r="2.4" fill="var(--d-school)"/></svg>
+      <div><b>MARS</b><small>My AI Retrieval &amp; Sorting</small></div>
+    </div>
+    <button class="nav" data-go="inbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v6H4v-6z"/></svg>최근 자료<span class="cnt" id="c-inbox"></span></button>
+    <button class="nav" data-go="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>검색</button>
+    <button class="nav" data-go="universe"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="2.5 2.5"/><circle cx="20.5" cy="12" r="1.3" fill="currentColor"/></svg>3D 지도</button>
+    <button class="nav" data-go="jobs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>진행 상황<span class="dot" id="c-jobs" hidden></span></button>
+    <button class="nav" data-go="prefs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>설정</button>
+    <section class="tree" id="tree" aria-label="카테고리별 자료">
+      <div class="tree-head"><span>카테고리별 자료</span><button type="button" id="tree-fold">모두 접기</button></div>
+      <div id="tree-list"></div>
+    </section>
+    <div class="rail-foot">
+      <span class="proto" id="conn">내 PC · 127.0.0.1</span>
+      <span id="ainame">AI 연결 확인 중…</span>
+    </div>
+  </nav>
+  <div class="main">
+    <header class="topbar">
+      <form class="gsearch" id="gform" role="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--muted)"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
+        <label class="sr" for="gq">내 자료 검색</label>
+        <input id="gq" type="search" autocomplete="off" placeholder="기억나는 대로 물어보세요. 예: 지난달 고객사 미팅에서 정한 것">
+        <span class="kbd">/</span>
+      </form>
+      <button class="btn" id="btn-note" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><span class="bl">새 메모</span></button>
+      <button class="btn primary" id="btn-add" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span class="bl">업로드</span></button>
+      <input type="file" id="file" multiple hidden>
+      <input type="file" id="replace" hidden>
+      <input type="file" id="folder" webkitdirectory multiple hidden>
+    </header>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+<div class="dropov" id="dropov" hidden><div>여기에 놓으면 바로 저장됩니다</div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div id="drawer-root"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="app.js?v=347eecac"></script>
+</body>
+</html>

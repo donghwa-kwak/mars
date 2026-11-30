@@ -224,3 +224,21 @@ def test_worker_AI_답변_경로():
     c = TestClient(create_worker_app(ports()))
     r = c.post("/ai/answer", json={"question": "q", "sources": [["제목", "본문 첫 줄"]], "model": "m"})
     assert r.status_code == 200 and "[1]" in r.json()["text"]
+
+
+def test_AI_호출은_이벤트_루프_밖에서():
+    """회귀: async 경로 안에서 asyncio.run을 부르는 AI 어댑터가 늘 실패(503)했다."""
+    pytest.importorskip("fastapi")
+    import asyncio
+    from fastapi.testclient import TestClient
+    from mars.worker import create_worker_app
+
+    class LoopAi:
+        name = "루프를 쓰는 AI"
+        def answer(self, q, sources, model):
+            return asyncio.run(asyncio.sleep(0, result="답 [1]"))
+        def probe(self):
+            return True
+    c = TestClient(create_worker_app(ports(ai=LoopAi())))
+    r = c.post("/ai/answer", json={"question": "q", "sources": [["t", "b"]]})
+    assert r.status_code == 200 and r.json()["text"] == "답 [1]"

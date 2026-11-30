@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from fastapi import Request   # 경로 함수의 형식 표시에 쓰므로 모듈 맨 위에서 가져온다
+from fastapi import Body   # 경로 함수의 형식 표시에 쓰므로 모듈 맨 위에서 가져온다
 
 from mars.application.context import Ports
 from mars.application.items import PurgeTrash
@@ -72,8 +72,7 @@ def create_worker_app(p: Ports):
         return {"name": p.ai.name}
 
     @app.post("/ai/answer")
-    async def answer(req: Request):
-        b = await req.json()
+    def answer(b: dict = Body(default={})):   # 일반 함수: Agent SDK가 자기 이벤트 루프를 돌릴 수 있게 스레드에서 실행
         try:
             text = p.ai.answer(b["question"], [tuple(s) for s in b["sources"]], b.get("model", "claude-sonnet-5-5"))
         except AiLimitReached as e:

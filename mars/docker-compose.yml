@@ -1,0 +1,74 @@
+# MARS: 내 PC에서만 도는 개인 자료 검색엔진(설계서 14장)
+# 실행: docker compose up -d --build   → 브라우저에서 http://127.0.0.1:8080
+name: mars
+
+x-common: &common
+  build: .
+  image: mars:latest
+  restart: unless-stopped
+  environment: &env
+    STORAGE: postgres
+    DATABASE_URL: postgresql://mars:${DB_PASSWORD:-mars}@db:5432/mars
+    EMBEDDER_URL: ${EMBEDDER_URL:-}   # 비우면 의미 검색 없이 키워드 검색만
+    ORIGINALS_DIR: /data/originals
+  volumes:
+    - ${DATA_DIR:-C:/mars/data}/originals:/data/originals
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *common
+    environment:
+      <<: *env
+      ROLE: app
+      PORT: "8080"
+      WORKER_URL: http://worker:8090
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"   # 내 PC에서만 열린다(A-15)
+
+  worker:
+    <<: *common
+    environment:
+      <<: *env
+      ROLE: worker
+      AI_PROVIDER: ${AI_PROVIDER:-fake}   # claude로 바꾸면 내 Claude 구독으로 분석
+      CLAUDE_TOKEN_FILE: /run/secrets/claude_token
+    secrets:
+      - claude_token
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8090/ai/name"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mars
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mars}
+      POSTGRES_DB: mars
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mars -d mars"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  embedder:
+    image: ghcr.io/huggingface/text-embeddings-inference:${TEI_TAG:-cpu-1.8}
+    restart: unless-stopped
+    command: ["--model-id", "BAAI/bge-m3", "--max-client-batch-size", "32", "--auto-truncate"]
+    volumes:
+      - ${DATA_DIR:-C:/mars/data}/models:/data
+    profiles: ["semantic"]
+
+secrets:
+  claude_token:
+    file: ./secrets/claude_token
+
+volumes:
+  pgdata:

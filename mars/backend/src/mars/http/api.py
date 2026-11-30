@@ -6,7 +6,7 @@ import os
 import threading
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -49,40 +49,35 @@ def create_app(p: Ports) -> FastAPI:
         return item_full(GetItem(p).execute(item_id))
 
     @app.post("/api/items")
-    async def upload(files: list[UploadFile] = File(...), paths: str = Form("")):
+    def upload(files: list[UploadFile] = File(...), paths: str = Form("")):
         rel = json.loads(paths) if paths else []
         batch = []
         for i, f in enumerate(files):
-            batch.append(UploadedFile(fix_name(f.filename or "file"), await f.read(), f.content_type or "",
+            batch.append(UploadedFile(fix_name(f.filename or "file"), f.file.read(), f.content_type or "",
                                       rel[i] if i < len(rel) else ""))
         r = UploadFiles(p).execute(batch)
         return {"created": r.created, "duplicates": r.duplicates, "rejected": r.rejected, "sameName": r.same_name}
 
     @app.post("/api/items/paste")
-    async def paste(req: Request):
-        body = await req.json()
-        return item_light(PasteContent(p).execute(body.get("text", "")))
+    def paste(b: dict = Body(default={})):
+        return item_light(PasteContent(p).execute(b.get("text", "")))
 
     @app.post("/api/notes")
-    async def new_note(req: Request):
-        b = await req.json()
+    def new_note(b: dict = Body(default={})):
         return item_light(SaveNote(p).execute(b.get("title", ""), b.get("text", ""), bool(b.get("aiExcluded"))))
 
     @app.put("/api/items/{item_id}/text")
-    async def edit_text(item_id: str, req: Request):
-        b = await req.json()
+    def edit_text(item_id: str, b: dict = Body(default={})):
         return item_full(EditText(p).execute(item_id, b.get("title"), b.get("text", ""), int(b.get("base", 0))))
 
     @app.patch("/api/items/{item_id}")
-    async def update_info(item_id: str, req: Request):
-        b = await req.json()
+    def update_info(item_id: str, b: dict = Body(default={})):
         names = {"title": "title", "domain": "domain", "type": "doc_type", "tags": "tags", "docDate": "doc_date",
                  "summaryShort": "summary_short", "aiExcluded": "ai_excluded"}
         return item_full(UpdateItemInfo(p).execute(item_id, {names[k]: v for k, v in b.items() if k in names}))
 
     @app.post("/api/items/{item_id}/same-name")
-    async def same_name(item_id: str, req: Request):
-        b = await req.json()
+    def same_name(item_id: str, b: dict = Body(default={})):
         it = ResolveSameName(p).execute(item_id, b.get("choice", ""))
         return {"item": item_light(it) if it else None}
 
@@ -95,18 +90,16 @@ def create_app(p: Ports) -> FastAPI:
         return {"count": RetryFailed(p).execute()}
 
     @app.post("/api/items/{item_id}/replace")
-    async def replace(item_id: str, file: UploadFile = File(...)):
-        f = UploadedFile(fix_name(file.filename or "file"), await file.read(), file.content_type or "")
+    def replace(item_id: str, file: UploadFile = File(...)):
+        f = UploadedFile(fix_name(file.filename or "file"), file.file.read(), file.content_type or "")
         return item_light(ReplaceFile(p).execute(item_id, f))
 
     @app.post("/api/items/{item_id}/sensitive")
-    async def sensitive(item_id: str, req: Request):
-        b = await req.json()
+    def sensitive(item_id: str, b: dict = Body(default={})):
         return item_light(DecideSensitive(p).execute(item_id, bool(b.get("exclude"))))
 
     @app.post("/api/items/bulk")
-    async def bulk(req: Request):
-        b = await req.json()
+    def bulk(b: dict = Body(default={})):
         ids, action = list(b.get("ids", [])), b.get("action")
         if action == "trash":
             return {"count": TrashItems(p).execute(ids)}
@@ -145,21 +138,18 @@ def create_app(p: Ports) -> FastAPI:
                              "snippet": r.snippet, "loc": r.loc} for r in res]}
 
     @app.post("/api/recommend")
-    async def recommend(req: Request):
-        b = await req.json()
+    def recommend(b: dict = Body(default={})):
         recs = Recommend(p).execute(b.get("q", ""), b.get("resultIds", []), b.get("opened", []), b.get("scores"))
         return [{"id": r.item.id, "pct": r.pct, "words": r.words, "inTitle": r.in_title, "anchorId": r.anchor.id,
                  "anchorTitle": r.anchor.title, "fromOpened": r.from_opened, "line": r.line} for r in recs]
 
     @app.post("/api/recommend/dismiss")
-    async def dismiss(req: Request):
-        b = await req.json()
+    def dismiss(b: dict = Body(default={})):
         DismissRecommendation(p).execute(b.get("q", ""), b.get("id", ""), bool(b.get("undo")))
         return {"ok": True}
 
     @app.post("/api/answer")
-    async def answer(req: Request):
-        b = await req.json()
+    def answer(b: dict = Body(default={})):
         q = b.get("q", "")
         _, res = SearchItems(p).execute(q, Filters())
         a = AnswerQuestion(p).execute(q, res)
@@ -177,8 +167,8 @@ def create_app(p: Ports) -> FastAPI:
         return settings_dict(p.settings.load())
 
     @app.put("/api/settings")
-    async def put_settings(req: Request):
-        return settings_dict(SaveSettings(p).execute(await req.json()))
+    def put_settings(b: dict = Body(default={})):
+        return settings_dict(SaveSettings(p).execute(b))
 
     @app.post("/api/ai/probe")
     def probe():
