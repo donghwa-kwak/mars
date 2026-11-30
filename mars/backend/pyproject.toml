@@ -1,0 +1,52 @@
+[project]
+name = "mars"
+version = "0.1.0"
+description = "MARS: 생성형 AI 기반 개인 자료 자동 분류·검색 시스템"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+# 실행에 필요한 라이브러리(도커 이미지에서 설치). 도메인·유스케이스 테스트는 표준 라이브러리만으로 돈다.
+server = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "python-multipart>=0.0.12",
+  "psycopg[binary,pool]>=3.2",
+  "pgvector>=0.3",
+  "httpx>=0.27",
+  "kiwipiepy>=0.20",
+  "markitdown[pdf,docx,xlsx,pptx]>=0.1",
+  "olefile>=0.47",
+  "pypdfium2>=4.30",
+  "trafilatura>=1.12",
+  "claude-agent-sdk>=0.1",
+]
+dev = ["pytest>=8", "import-linter>=2.1"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["integration: 도커 안 PostgreSQL 등 실제 바깥 세계가 필요한 테스트"]
+
+# 경량 헥사고날 규칙: 도메인은 아무것도 모르고, 유스케이스는 어댑터를 모른다.
+[tool.importlinter]
+root_package = "mars"
+
+[[tool.importlinter.contracts]]
+name = "도메인은 다른 층을 가져오지 않는다"
+type = "forbidden"
+source_modules = ["mars.domain"]
+forbidden_modules = ["mars.application", "mars.adapters", "mars.http", "mars.bootstrap", "mars.worker"]
+
+[[tool.importlinter.contracts]]
+name = "유스케이스는 어댑터·HTTP를 가져오지 않는다"
+type = "forbidden"
+source_modules = ["mars.application"]
+forbidden_modules = ["mars.adapters", "mars.http", "mars.bootstrap", "mars.worker"]
