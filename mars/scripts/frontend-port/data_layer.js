@@ -137,9 +137,9 @@ function openSameName(list){
 function searchKey(q){ return q+'|'+JSON.stringify(state.filters); }
 function runSearch(q,key){
   var f=state.filters, doms=Object.keys(f.domain).filter(function(k){return f.domain[k];});
-  var url='/api/search?q='+encodeURIComponent(q)+'&domains='+doms.join(',')+'&type='+encodeURIComponent(f.type||'')+'&fmt='+(f.fmt||'')+'&period='+(f.period||0);
+  var url='/api/search?q='+encodeURIComponent(q)+'&domains='+doms.join(',')+'&type='+encodeURIComponent(f.type||'')+'&fmt='+(f.fmt||'')+'&period='+(f.period||0)+'&record=1';
   return api('GET',url).then(function(d){
-    searchCache[key]={answer:answerCache[key],understood:d.understood,terms:d.terms,res:d.results.map(function(r){ return {it:byId(r.id),score:r.score,sem:r.sem,terms:r.terms,snippet:r.snippet,loc:r.loc}; }).filter(function(r){return r.it;})};
+    searchCache[key]={historyId:d.historyId,answer:answerCache[key],understood:d.understood,terms:d.terms,res:d.results.map(function(r){ return {it:byId(r.id),score:r.score,sem:r.sem,terms:r.terms,snippet:r.snippet,loc:r.loc}; }).filter(function(r){return r.it;})};
   });
 }
 function loadRecs(q,key){
@@ -169,3 +169,66 @@ function connect(){
   };
   es.onerror=function(){ var b=$('#conn'); if(b){ b.textContent='연결이 끊겨 다시 연결하는 중'; b.style.color='var(--warn)'; } };
 }
+
+/* ---- 최근 검색 기록(FR-SRC-17·18): 실수로 닫아도 방금 검색한 것과 열어 본 자료를 바로 다시 꺼낸다 ---- */
+var searchHist=[];
+function loadHistory(){ return api('GET','/api/searches?limit=10').then(function(h){ searchHist=h||[]; return searchHist; }); }
+function recordOpened(key,id){
+  var S=searchCache[key];
+  if(S && S.historyId) api('POST','/api/searches/'+S.historyId+'/opened',{itemId:id}).then(loadHistory);
+}
+function histFilters(f){
+  var out=[];
+  (f.domain||[]).forEach(function(k){ if(DOM[k]) out.push(DOM[k].name); });
+  if(f.type) out.push(f.type);
+  if(f.fmt) out.push(FMT[f.fmt]||f.fmt);
+  if(f.period) out.push('최근 '+f.period+'일');
+  return out.map(function(x){return '<span class="chip">'+esc(x)+'</span>';}).join('');
+}
+function historyHtml(list){
+  if(!list.length) return '';
+  return '<section class="card hist" aria-label="최근 검색"><div class="hist-head"><b>최근 검색</b><span class="sub">실수로 닫았어도 여기서 바로 다시 열 수 있어요. 검색어를 누르면 그때 결과를, 자료를 누르면 그 자료를 엽니다.</span>'+
+    '<button class="btn ghost sm" type="button" id="hclear">모두 지우기</button></div><ul class="hist-list">'+
+    list.map(function(r){
+      return '<li><div class="hrow"><button class="hq" type="button" data-hq="'+r.id+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>'+esc(r.q)+'</button>'+
+        histFilters(r.filters)+'<span class="when">'+rel(r.at)+' · '+r.count+'개 자료</span>'+
+        '<button class="hx" type="button" data-hdel="'+r.id+'" aria-label="\''+esc(r.q)+'\' 기록 지우기">✕</button></div>'+
+        (r.opened.length?'<div class="hopen"><span>열어 본 자료</span>'+r.opened.map(function(o){return '<button type="button" data-hopen="'+o.id+'"><span class="fmt">'+esc(FMT[o.fmt]||'파일')+'</span>'+esc(o.title)+'</button>';}).join('')+'</div>':'')+
+        '</li>';
+    }).join('')+'</ul></section>';
+}
+function rerunHistory(r){
+  var f=r.filters||{}, dom={};
+  (f.domain||[]).forEach(function(k){dom[k]=true;});
+  state.filters={domain:dom,type:f.type||'',fmt:f.fmt||'',period:f.period?String(f.period):''};
+  setQuery(r.q);
+}
+function bindHistory(root,after){
+  $$('[data-hq]',root).forEach(function(b){ b.onmousedown=function(e){e.preventDefault();}; b.onclick=function(){ var r=searchHist.filter(function(x){return x.id===b.dataset.hq;})[0]; if(r){ hideGhist(); rerunHistory(r); } }; });
+  $$('[data-hopen]',root).forEach(function(b){ b.onmousedown=function(e){e.preventDefault();}; b.onclick=function(){ hideGhist(); if(byId(b.dataset.hopen)) openDrawer(b.dataset.hopen); else toast('삭제되었거나 아직 불러오지 못한 자료예요.'); }; });
+  $$('[data-hdel]',root).forEach(function(b){ b.onmousedown=function(e){e.preventDefault();}; b.onclick=function(){ api('DELETE','/api/searches/'+b.dataset.hdel).then(loadHistory).then(after); }; });
+  var c=$('#hclear',root); if(c) c.onclick=function(){ api('DELETE','/api/searches').then(loadHistory).then(function(){ toast('검색 기록을 모두 지웠어요.'); after(); }); };
+}
+function renderHistBox(){
+  var b=$('#histbox'); if(!b) return;
+  b.innerHTML=historyHtml(searchHist); bindHistory(b,renderHistBox);
+}
+/* 위쪽 검색창을 누르면 최근 검색을 바로 보여 준다 */
+var ghist=document.createElement('div'); ghist.className='ghist'; ghist.id='ghist'; ghist.hidden=true; ghist.setAttribute('role','listbox'); ghist.setAttribute('aria-label','최근 검색');
+$('#gform').appendChild(ghist);
+function hideGhist(){ ghist.hidden=true; }
+function showGhist(){
+  var t=$('#gq').value.trim().toLowerCase();
+  var list=searchHist.filter(function(r){ return !t || r.q.toLowerCase().indexOf(t)>=0; }).slice(0,6);
+  if(!list.length){ hideGhist(); return; }
+  ghist.innerHTML='<div class="gh-head">최근 검색</div>'+list.map(function(r){
+    return '<div class="gh-row"><button type="button" class="hq" data-hq="'+r.id+'">'+hl(r.q,t?[t]:[])+'</button><span class="when">'+rel(r.at)+'</span>'+
+      (r.opened[0]?'<button type="button" class="gh-open" data-hopen="'+r.opened[0].id+'" title="마지막으로 열어 본 자료 바로 열기">'+esc(r.opened[0].title)+'</button>':'')+'</div>';
+  }).join('');
+  bindHistory(ghist,showGhist); ghist.hidden=false;
+}
+$('#gq').addEventListener('focus',function(){ loadHistory().then(function(){ if(document.activeElement===$('#gq')) showGhist(); }); });
+$('#gq').addEventListener('input',showGhist);
+$('#gq').addEventListener('blur',function(){ setTimeout(hideGhist,120); });
+$('#gq').addEventListener('keydown',function(e){ if(e.key==='Escape') hideGhist(); });
+$('#gform').addEventListener('submit',hideGhist);

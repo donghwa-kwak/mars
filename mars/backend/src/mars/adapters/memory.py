@@ -12,7 +12,7 @@ import uuid
 import zipfile
 from typing import Iterable, Iterator
 
-from mars.application.ports import AiCall, Chunk, Hit, Job, Settings
+from mars.application.ports import AiCall, Chunk, Hit, Job, SearchRecord, Settings
 from mars.domain.model import Item
 
 
@@ -254,6 +254,37 @@ class MemoryFeedback:
 
     def dismissed(self, key: str) -> set[str]:
         return set(self._d.get(key, set()))
+
+
+class MemoryHistory:
+    def __init__(self) -> None:
+        self._d: dict[str, SearchRecord] = {}
+
+    def find(self, query: str, filters: dict) -> SearchRecord | None:
+        for r in self._d.values():
+            if r.query == query and r.filters == filters:
+                return copy.deepcopy(r)
+        return None
+
+    def get(self, record_id: str) -> SearchRecord | None:
+        r = self._d.get(record_id)
+        return copy.deepcopy(r) if r else None
+
+    def upsert(self, rec: SearchRecord) -> None:
+        self._d[rec.id] = copy.deepcopy(rec)
+
+    def recent(self, limit: int) -> list[SearchRecord]:
+        return [copy.deepcopy(r) for r in sorted(self._d.values(), key=lambda r: -r.at)[:limit]]
+
+    def trim(self, keep: int) -> None:
+        for r in sorted(self._d.values(), key=lambda r: -r.at)[keep:]:
+            self._d.pop(r.id, None)
+
+    def delete(self, record_id: str) -> None:
+        self._d.pop(record_id, None)
+
+    def clear(self) -> None:
+        self._d.clear()
 
 
 class MemoryAiLog:

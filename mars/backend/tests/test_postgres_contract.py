@@ -25,7 +25,7 @@ def db():
     d = Database(URL)
     d.migrate(4)
     with d.pool.connection() as c:   # 테스트 DB는 매번 비우고 시작
-        c.execute("TRUNCATE chunks, jobs, items, related_feedback")
+        c.execute("TRUNCATE chunks, jobs, items, related_feedback, search_history")
     return d
 
 
@@ -88,3 +88,18 @@ def test_설정(db):
     s.save(Settings(concurrency=3))
     assert s.load().concurrency == 3
     s.save(Settings())
+
+
+def test_검색_기록(db):
+    from mars.adapters.postgres import PgHistory
+    from mars.application.ports import SearchRecord
+    h = PgHistory(db)
+    h.clear()
+    h.upsert(SearchRecord("h1", "오사카", {}, 1, 2, []))
+    h.upsert(SearchRecord("h2", "치과", {"domain": ["life"]}, 2, 1, ["a"]))
+    assert h.find("치과", {"domain": ["life"]}).opened == ["a"] and h.find("치과", {}) is None
+    assert [r.id for r in h.recent(10)] == ["h2", "h1"]
+    h.trim(1)
+    assert [r.id for r in h.recent(10)] == ["h2"] and h.get("h1") is None
+    h.delete("h2")
+    assert h.recent(10) == []

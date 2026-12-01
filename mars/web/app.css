@@ -391,3 +391,25 @@ ol.recs-grid{list-style:none;margin:0;padding:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
 .muted{color:var(--muted)}
+
+/* 최근 검색 기록 */
+.gsearch{position:relative}
+.ghist{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:45;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px}
+.gh-head{font-size:11.5px;color:var(--muted);padding:4px 8px}
+.gh-row{display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:8px;min-width:0}
+.gh-row:hover{background:var(--surface-2,rgba(127,127,127,.08))}
+.gh-row .hq{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:6px 4px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh-open{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:3px 9px;cursor:pointer}
+.hist{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.hist-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hist-head .sub{color:var(--muted);font-size:12.5px;flex:1;min-width:200px}
+.hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.hist-list li{border-top:1px solid var(--line);padding-top:8px}
+.hist-list li:first-child{border-top:0;padding-top:0}
+.hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hrow .hq{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--fg);font:inherit;font-weight:600;cursor:pointer;padding:2px 0}
+.hrow .hq:hover{text-decoration:underline}
+.hx{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 6px;border-radius:6px}
+.hx:hover{color:var(--fg)}
+.hopen{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+.hopen button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;color:var(--fg);border-radius:999px;padding:3px 10px;cursor:pointer;font-size:12.5px;max-width:100%}

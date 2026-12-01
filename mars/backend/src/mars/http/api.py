@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from mars.application.context import Ports
 from mars.application.ingest import (Conflict, DecideSensitive, EditText, Invalid, NotFound, PasteContent, ReplaceFile,
                                      ResolveSameName, SaveNote, UploadedFile, UploadFiles)
+from mars.application.history import (ClearSearches, DeleteSearch, ListSearches, RecordOpened,
+                                      RecordSearch)
 from mars.application.items import (BulkCategory, DownloadOriginals, GetItem, ListItems, Overview, RestoreItems,
                                     SaveSettings, TrashItems, UpdateItemInfo, settings_dict)
 from mars.application.pipeline import ProbeAi, Reanalyze, RetryFailed, RetryItem
@@ -130,18 +132,43 @@ def create_app(p: Ports) -> FastAPI:
 
     # ---------- 검색 ----------
     @app.get("/api/search")
-    def search(q: str = "", domains: str = "", type: str = "", fmt: str = "", period: int = 0):
+    def search(q: str = "", domains: str = "", type: str = "", fmt: str = "", period: int = 0, record: int = 0):
         f = Filters([d for d in domains.split(",") if d], type, fmt, period)
         pq, res = SearchItems(p).execute(q, f)
-        return {"understood": pq.understood(), "terms": pq.terms,
+        rec = RecordSearch(p).execute(q, {"domain": f.domains, "type": type, "fmt": fmt, "period": period},
+                                      len(res)) if record else None
+        return {"understood": pq.understood(), "terms": pq.terms, "historyId": rec.id if rec else None,
                 "results": [{"id": r.item.id, "score": r.score, "sem": r.sem, "terms": r.terms,
                              "snippet": r.snippet, "loc": r.loc} for r in res]}
+
+    # ---------- 최근 검색 기록 ----------
+    @app.get("/api/searches")
+    def searches(limit: int = 10):
+        return [{"id": r.id, "q": r.query, "filters": r.filters, "at": r.at, "count": r.count,
+                 "opened": [{"id": i.id, "title": i.title, "domain": i.domain, "fmt": i.fmt} for i in items]}
+                for r, items in ListSearches(p).execute(limit)]
+
+    @app.post("/api/searches/{record_id}/opened")
+    def search_opened(record_id: str, b: dict = Body(default={})):
+        RecordOpened(p).execute(record_id, str(b.get("itemId", "")))
+        return {"ok": True}
+
+    @app.delete("/api/searches/{record_id}")
+    def delete_search(record_id: str):
+        DeleteSearch(p).execute(record_id)
+        return {"ok": True}
+
+    @app.delete("/api/searches")
+    def clear_searches():
+        ClearSearches(p).execute()
+        return {"ok": True}
 
     @app.post("/api/recommend")
     def recommend(b: dict = Body(default={})):
         recs = Recommend(p).execute(b.get("q", ""), b.get("resultIds", []), b.get("opened", []), b.get("scores"))
         return [{"id": r.item.id, "pct": r.pct, "words": r.words, "inTitle": r.in_title, "anchorId": r.anchor.id,
-                 "anchorTitle": r.anchor.title, "fromOpened": r.from_opened, "line": r.line} for r in recs]
+                 "anchorTitle": r.anchor.title, "fromOpened": r.from_opened, "line": r.line,
+                 "inResults": r.in_results} for r in recs]
 
     @app.post("/api/recommend/dismiss")
     def dismiss(b: dict = Body(default={})):

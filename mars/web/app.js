@@ -403,10 +403,10 @@ function renderRecs(q,R){
   if(!R || !R.length) return '';
   var anyOpened=R.some(function(r){return r.fromOpened;});
   var h='<section class="card recs" aria-label="연관성이 높은 자료"><div class="recs-head"><b>연관성이 높은 자료 '+R.length+'개</b><span class="ai-label">내용 분석</span>'+
-    '<span class="sub">'+(anyOpened?'방금 열어본 자료':'검색한 자료')+'와 제목·본문 내용이 비슷한 순서대로 보여줘요. 검색어와 직접 맞지 않아 목록에는 없던 자료예요.</span></div><ol class="recs-grid">';
+    '<span class="sub">'+(anyOpened?'방금 열어본 자료':'검색한 자료')+'와 제목·본문 내용이 비슷한 순서대로 보여줘요. 제목·본문에 함께 나오는 핵심 단어로 유사도를 재요.</span></div><ol class="recs-grid">';
   R.forEach(function(r,i){
     h+='<li class="rec"><div class="rec-top"><span class="rank" aria-label="'+(i+1)+'위">'+(i+1)+'</span>'+domChip(r.item.domain)+'<span class="when">'+esc(r.item.type)+'</span>'+
-      '<span class="lv '+(r.pct>=55?'h':'m')+'">연관도 '+r.pct+'%</span></div>'+
+      (r.inResults?'<span class="when">검색 결과에도 있음</span>':'')+'<span class="lv '+(r.pct>=55?'h':'m')+'">연관도 '+r.pct+'%</span></div>'+
       '<div class="meter sm" aria-hidden="true"><i style="width:'+r.pct+'%"></i></div>'+
       '<button class="ititle" type="button" data-open="'+r.item.id+'">'+hl(r.item.title,r.words)+'</button>'+
       '<p class="rec-why">\''+esc(r.anchorTitle)+'\'와(과) '+(r.inTitle?'제목·본문':'본문')+'에서 '+r.words.map(function(w){return '\''+esc(w)+'\'';}).join(', ')+' 내용이 비슷해요</p>'+
@@ -425,9 +425,10 @@ function renderSearch(v){
   var h='<div class="wrap">';
   if(!q){
     h+='<div><h1 class="vt">무엇을 찾고 있나요?</h1><p class="vsub">파일 이름을 몰라도 됩니다. 기억나는 내용, 시기, 형식을 섞어서 물어보세요.</p></div>';
+    h+='<div id="histbox">'+historyHtml(searchHist)+'</div>';
     h+='<div class="suggest">'+['지난달 고객사 미팅에서 정한 거','환전','확정일자','실손보험','DB 인덱스','pgvector','연말정산 공제','오사카 여행','치과 비용'].map(function(s){return '<button type="button" data-q="'+esc(s)+'">'+esc(s)+'</button>';}).join('')+'</div>';
     h+='<div class="note">입력한 단어뿐 아니라 뜻이 비슷한 자료도 함께 찾습니다. AI 사용 한도에 걸려도 검색은 계속 됩니다.</div></div>';
-    v.innerHTML=h; $$('[data-q]',v).forEach(function(b){b.onclick=function(){setQuery(b.dataset.q);};}); return;
+    v.innerHTML=h; $$('[data-q]',v).forEach(function(b){b.onclick=function(){setQuery(b.dataset.q);};}); renderHistBox(); loadHistory().then(function(){ if(state.route==='search' && !state.q) renderHistBox(); }); return;
   }
   var key=searchKey(q), S=searchCache[key];
   if(!S){ v.innerHTML='<div class="wrap"><div class="vhead"><h1 class="vt">"'+esc(q)+'"</h1></div><div class="empty">찾는 중…</div></div>'; runSearch(q,key).then(function(){ if(state.route==='search' && state.q===q) renderSearch($('#view')); }); return; }
@@ -464,7 +465,7 @@ function renderSearch(v){
   v.innerHTML=h;
   $$('[data-mode]',v).forEach(function(b){b.onclick=function(){state.mode=b.dataset.mode;renderSearch(v);};});
   /* 결과나 추천을 열면 그 자료를 기준으로 추천을 다시 계산한다 */
-  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open; markOpened(q,id); loadRecs(q,key); openDrawer(id); };});
+  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open; markOpened(q,id); recordOpened(key,id); loadRecs(q,key); openDrawer(id); };});
   if(res.length && !S.recs) loadRecs(q,key);
   if(state.mode==='ans' && !state.aiPaused && !S.answer) loadAnswer(q,key);
   $$('[data-norel]',v).forEach(function(b){b.onclick=function(){
@@ -472,7 +473,7 @@ function renderSearch(v){
     api('POST','/api/recommend/dismiss',{q:q,id:id}).then(function(){ loadRecs(q,key); });
     toast('이 검색에서는 \''+it.title+'\'을(를) 연관 자료로 보여주지 않을게요','되돌리기',function(){ api('POST','/api/recommend/dismiss',{q:q,id:id,undo:true}).then(function(){ loadRecs(q,key); }); });
   };});
-  $$('[data-cite]',v).forEach(function(b){b.onclick=function(){openDrawer(b.dataset.cite);};});
+  $$('[data-cite]',v).forEach(function(b){b.onclick=function(){ recordOpened(key,b.dataset.cite); openDrawer(b.dataset.cite);};});
   $$('[data-fdom]',v).forEach(function(c){c.onchange=function(){state.filters.domain[c.dataset.fdom]=c.checked;renderSearch(v);};});
   $('#ftype').onchange=function(){state.filters.type=this.value;renderSearch(v);};
   $('#ffmt').onchange=function(){state.filters.fmt=this.value;renderSearch(v);};
@@ -893,9 +894,9 @@ function openSameName(list){
 function searchKey(q){ return q+'|'+JSON.stringify(state.filters); }
 function runSearch(q,key){
   var f=state.filters, doms=Object.keys(f.domain).filter(function(k){return f.domain[k];});
-  var url='/api/search?q='+encodeURIComponent(q)+'&domains='+doms.join(',')+'&type='+encodeURIComponent(f.type||'')+'&fmt='+(f.fmt||'')+'&period='+(f.period||0);
+  var url='/api/search?q='+encodeURIComponent(q)+'&domains='+doms.join(',')+'&type='+encodeURIComponent(f.type||'')+'&fmt='+(f.fmt||'')+'&period='+(f.period||0)+'&record=1';
   return api('GET',url).then(function(d){
-    searchCache[key]={answer:answerCache[key],understood:d.understood,terms:d.terms,res:d.results.map(function(r){ return {it:byId(r.id),score:r.score,sem:r.sem,terms:r.terms,snippet:r.snippet,loc:r.loc}; }).filter(function(r){return r.it;})};
+    searchCache[key]={historyId:d.historyId,answer:answerCache[key],understood:d.understood,terms:d.terms,res:d.results.map(function(r){ return {it:byId(r.id),score:r.score,sem:r.sem,terms:r.terms,snippet:r.snippet,loc:r.loc}; }).filter(function(r){return r.it;})};
   });
 }
 function loadRecs(q,key){
@@ -925,6 +926,69 @@ function connect(){
   };
   es.onerror=function(){ var b=$('#conn'); if(b){ b.textContent='연결이 끊겨 다시 연결하는 중'; b.style.color='var(--warn)'; } };
 }
+
+/* ---- 최근 검색 기록(FR-SRC-17·18): 실수로 닫아도 방금 검색한 것과 열어 본 자료를 바로 다시 꺼낸다 ---- */
+var searchHist=[];
+function loadHistory(){ return api('GET','/api/searches?limit=10').then(function(h){ searchHist=h||[]; return searchHist; }); }
+function recordOpened(key,id){
+  var S=searchCache[key];
+  if(S && S.historyId) api('POST','/api/searches/'+S.historyId+'/opened',{itemId:id}).then(loadHistory);
+}
+function histFilters(f){
+  var out=[];
+  (f.domain||[]).forEach(function(k){ if(DOM[k]) out.push(DOM[k].name); });
+  if(f.type) out.push(f.type);
+  if(f.fmt) out.push(FMT[f.fmt]||f.fmt);
+  if(f.period) out.push('최근 '+f.period+'일');
+  return out.map(function(x){return '<span class="chip">'+esc(x)+'</span>';}).join('');
+}
+function historyHtml(list){
+  if(!list.length) return '';
+  return '<section class="card hist" aria-label="최근 검색"><div class="hist-head"><b>최근 검색</b><span class="sub">실수로 닫았어도 여기서 바로 다시 열 수 있어요. 검색어를 누르면 그때 결과를, 자료를 누르면 그 자료를 엽니다.</span>'+
+    '<button class="btn ghost sm" type="button" id="hclear">모두 지우기</button></div><ul class="hist-list">'+
+    list.map(function(r){
+      return '<li><div class="hrow"><button class="hq" type="button" data-hq="'+r.id+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>'+esc(r.q)+'</button>'+
+        histFilters(r.filters)+'<span class="when">'+rel(r.at)+' · '+r.count+'개 자료</span>'+
+        '<button class="hx" type="button" data-hdel="'+r.id+'" aria-label="\''+esc(r.q)+'\' 기록 지우기">✕</button></div>'+
+        (r.opened.length?'<div class="hopen"><span>열어 본 자료</span>'+r.opened.map(function(o){return '<button type="button" data-hopen="'+o.id+'"><span class="fmt">'+esc(FMT[o.fmt]||'파일')+'</span>'+esc(o.title)+'</button>';}).join('')+'</div>':'')+
+        '</li>';
+    }).join('')+'</ul></section>';
+}
+function rerunHistory(r){
+  var f=r.filters||{}, dom={};
+  (f.domain||[]).forEach(function(k){dom[k]=true;});
+  state.filters={domain:dom,type:f.type||'',fmt:f.fmt||'',period:f.period?String(f.period):''};
+  setQuery(r.q);
+}
+function bindHistory(root,after){
+  $$('[data-hq]',root).forEach(function(b){ b.onmousedown=function(e){e.preventDefault();}; b.onclick=function(){ var r=searchHist.filter(function(x){return x.id===b.dataset.hq;})[0]; if(r){ hideGhist(); rerunHistory(r); } }; });
+  $$('[data-hopen]',root).forEach(function(b){ b.onmousedown=function(e){e.preventDefault();}; b.onclick=function(){ hideGhist(); if(byId(b.dataset.hopen)) openDrawer(b.dataset.hopen); else toast('삭제되었거나 아직 불러오지 못한 자료예요.'); }; });
+  $$('[data-hdel]',root).forEach(function(b){ b.onmousedown=function(e){e.preventDefault();}; b.onclick=function(){ api('DELETE','/api/searches/'+b.dataset.hdel).then(loadHistory).then(after); }; });
+  var c=$('#hclear',root); if(c) c.onclick=function(){ api('DELETE','/api/searches').then(loadHistory).then(function(){ toast('검색 기록을 모두 지웠어요.'); after(); }); };
+}
+function renderHistBox(){
+  var b=$('#histbox'); if(!b) return;
+  b.innerHTML=historyHtml(searchHist); bindHistory(b,renderHistBox);
+}
+/* 위쪽 검색창을 누르면 최근 검색을 바로 보여 준다 */
+var ghist=document.createElement('div'); ghist.className='ghist'; ghist.id='ghist'; ghist.hidden=true; ghist.setAttribute('role','listbox'); ghist.setAttribute('aria-label','최근 검색');
+$('#gform').appendChild(ghist);
+function hideGhist(){ ghist.hidden=true; }
+function showGhist(){
+  var t=$('#gq').value.trim().toLowerCase();
+  var list=searchHist.filter(function(r){ return !t || r.q.toLowerCase().indexOf(t)>=0; }).slice(0,6);
+  if(!list.length){ hideGhist(); return; }
+  ghist.innerHTML='<div class="gh-head">최근 검색</div>'+list.map(function(r){
+    return '<div class="gh-row"><button type="button" class="hq" data-hq="'+r.id+'">'+hl(r.q,t?[t]:[])+'</button><span class="when">'+rel(r.at)+'</span>'+
+      (r.opened[0]?'<button type="button" class="gh-open" data-hopen="'+r.opened[0].id+'" title="마지막으로 열어 본 자료 바로 열기">'+esc(r.opened[0].title)+'</button>':'')+'</div>';
+  }).join('');
+  bindHistory(ghist,showGhist); ghist.hidden=false;
+}
+$('#gq').addEventListener('focus',function(){ loadHistory().then(function(){ if(document.activeElement===$('#gq')) showGhist(); }); });
+$('#gq').addEventListener('input',showGhist);
+$('#gq').addEventListener('blur',function(){ setTimeout(hideGhist,120); });
+$('#gq').addEventListener('keydown',function(e){ if(e.key==='Escape') hideGhist(); });
+$('#gform').addEventListener('submit',hideGhist);
 
 /* ================= 진행 상황 (FR-ADM-02) ================= */
 var overview=null;
@@ -973,13 +1037,17 @@ function renderPrefsNow(v,s){
      '<div class="prow"><label for="m1">자료 분석</label>'+sel('m1',s.modelAnalyze)+'</div><div class="prow"><label for="m2">AI 답변</label>'+sel('m2',s.modelAnswer)+'</div>'+
      '<div class="prow"><label for="conc">한 번에 처리</label><input id="conc" type="number" min="1" max="4" value="'+s.concurrency+'"></div><div class="prow"><label for="maxmb">최대 파일 크기(MB)</label><input id="maxmb" type="number" min="1" max="2000" value="'+s.maxFileMb+'"></div>'+
      '<p class="note" style="margin:0">한 번에 처리하는 수는 worker를 다시 켜면 적용됩니다.</p></section>';
+  h+='<section class="card psec"><h2>검색 기록</h2><p>최근 검색 30개와 그 검색에서 열어 본 자료를 내 PC에만 저장합니다. 검색창을 누르거나 검색 첫 화면에서 다시 열 수 있어요.</p>'+
+     '<label class="switch" style="color:var(--fg)"><input type="checkbox" id="hsave" '+(s.saveSearchHistory?'checked':'')+'> 검색 기록 저장</label>'+
+     '<div><button class="btn sm" type="button" id="hwipe">검색 기록 모두 지우기</button></div></section>';
   h+='<section class="card psec"><h2>백업</h2><p>자료는 OneDrive 밖(C:\\mars\\data)에 저장하고, 백업만 OneDrive로 복사합니다.</p>'+
      '<dl class="kv"><dt>백업 방법</dt><dd>PowerShell에서 scripts\\backup.ps1 실행</dd><dt>복원 방법</dt><dd>README의 ‘백업과 복원’</dd></dl></section>';
   h+='<section class="card psec" style="grid-column:1 / -1"><h2>문서 종류</h2><p>AI는 이 '+DOC_TYPES.length+'개 중 하나를 고릅니다. 카테고리(생활·회사·학교·스크랩)는 바뀌지 않습니다.</p><div class="fmts">'+DOC_TYPES.map(function(t){return '<span class="chip">'+esc(t)+'</span>';}).join('')+'</div></section>';
   h+='</div></div>';
   v.innerHTML=h;
+  $('#hwipe').onclick=function(){ api('DELETE','/api/searches').then(loadHistory).then(function(){ toast('검색 기록을 모두 지웠어요.'); }); };
   $('#psave').onclick=function(){
-    api('PUT','/api/settings',{modelAnalyze:$('#m1').value,modelAnswer:$('#m2').value,concurrency:+$('#conc').value||1,maxFileMb:+$('#maxmb').value||500})
+    api('PUT','/api/settings',{modelAnalyze:$('#m1').value,modelAnswer:$('#m2').value,concurrency:+$('#conc').value||1,maxFileMb:+$('#maxmb').value||500,saveSearchHistory:$('#hsave').checked})
       .then(function(r){ maxFileMb=r.maxFileMb; toast('설정을 저장했습니다.'); });
   };
 }

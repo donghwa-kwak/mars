@@ -219,7 +219,7 @@ class Overview:
 
 def settings_dict(s: Settings) -> dict:
     return {"modelAnalyze": s.model_analyze, "modelAnswer": s.model_answer, "concurrency": s.concurrency,
-            "maxFileMb": s.max_file_mb}
+            "maxFileMb": s.max_file_mb, "saveSearchHistory": s.save_search_history}
 
 
 MODELS = ("claude-sonnet-5-5", "claude-opus-5-5")
@@ -243,6 +243,8 @@ class SaveSettings:
             s.concurrency = max(1, min(4, int(d["concurrency"])))
         if "maxFileMb" in d:
             s.max_file_mb = max(1, min(2000, int(d["maxFileMb"])))
+        if "saveSearchHistory" in d:
+            s.save_search_history = bool(d["saveSearchHistory"])
         self.p.settings.save(s)
         self.p.events.publish("settings.changed", settings_dict(s))
         return s

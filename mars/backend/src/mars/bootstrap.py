@@ -20,7 +20,7 @@ def build_for_tests(clock=None, ai=None, embedder=None) -> Ports:
                  embedder=embedder or HashEmbedder(), tokenizer=SimpleTokenizer(), index=m.MemoryIndex(),
                  jobs=m.MemoryJobs(), events=m.MemoryEvents(), settings=m.MemorySettings(Settings()),
                  feedback=m.MemoryFeedback(), ai_log=m.MemoryAiLog(), archive=m.ZipArchive(),
-                 clock=clock or m.FixedClock(1_764_300_000_000), ids=m.SeqIds())
+                 clock=clock or m.FixedClock(1_764_300_000_000), ids=m.SeqIds(), history=m.MemoryHistory())
 
 
 def _ai():
@@ -63,7 +63,7 @@ def build(role: str = "app") -> Ports:
         return Ports(items=m.MemoryItems(), blobs=m.MemoryBlobs(), converter=Converter(), ai=ai, embedder=emb,
                      tokenizer=tok, index=m.MemoryIndex(), jobs=m.MemoryJobs(), events=m.MemoryEvents(),
                      settings=m.MemorySettings(), feedback=m.MemoryFeedback(), ai_log=m.MemoryAiLog(),
-                     archive=m.ZipArchive(), clock=m.SystemClock(), ids=m.UuidIds())
+                     archive=m.ZipArchive(), clock=m.SystemClock(), ids=m.UuidIds(), history=m.MemoryHistory())
     from mars.adapters import postgres as pg
     from mars.adapters.fs_blobs import FileBlobs
     db = pg.Database(_env("DATABASE_URL", "postgresql://mars:mars@db:5432/mars"))
@@ -71,7 +71,8 @@ def build(role: str = "app") -> Ports:
     return Ports(items=pg.PgItems(db), blobs=FileBlobs(_env("ORIGINALS_DIR", "/data/originals")),
                  converter=Converter(), ai=ai, embedder=emb, tokenizer=tok, index=pg.PgIndex(db, emb.dim),
                  jobs=pg.PgJobs(db), events=pg.PgEvents(db), settings=pg.PgSettings(db), feedback=pg.PgFeedback(db),
-                 ai_log=pg.PgAiLog(db), archive=m.ZipArchive(), clock=m.SystemClock(), ids=m.UuidIds())
+                 ai_log=pg.PgAiLog(db), archive=m.ZipArchive(), clock=m.SystemClock(), ids=m.UuidIds(),
+                 history=pg.PgHistory(db))
 
 
 def _app_ai():

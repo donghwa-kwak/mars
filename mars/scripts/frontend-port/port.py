@@ -157,11 +157,17 @@ recs = rep(recs, "function renderRecs(q,res){\n  var R=recommend(q,res); if(!R.l
 recs = rep(recs, '<span class="ai-label">AI 분석 · 예시</span>', '<span class="ai-label">내용 분석</span>')
 recs = rep(recs, "'<p class=\"rec-why\">\\''+esc(r.anchor.title)+'\\'", "'<p class=\"rec-why\">\\''+esc(r.anchorTitle)+'\\'")
 recs = recs.replace("r.it.", "r.item.").replace("r.it,", "r.item,")
+recs = rep(recs, "검색어와 직접 맞지 않아 목록에는 없던 자료예요.", "제목·본문에 함께 나오는 핵심 단어로 유사도를 재요.")
+recs = rep(recs, "'<span class=\"lv '+(r.pct>=55?'h':'m')+'\">연관도 '+r.pct+'%</span>", "(r.inResults?'<span class=\"when\">검색 결과에도 있음</span>':'')+'<span class=\"lv '+(r.pct>=55?'h':'m')+'\">연관도 '+r.pct+'%</span>")
+
 searchview = cut(js, 'function markOpened', '/* ================= 자료 상세 (FR-VIEW) ================= */')
 drawer = cut(js, '/* ================= 자료 상세 (FR-VIEW) ================= */', 'function runPipelineKeep')
 universe = cut(js, '/* ================= 자료 우주 (FR-3D) ================= */', '/* ================= 시작 ================= */')
 
 # 검색 화면: 서버 결과로
+searchview = rep(searchview, "    h+='<div class=\"suggest\">'", "    h+='<div id=\"histbox\">'+historyHtml(searchHist)+'</div>';\n    h+='<div class=\"suggest\">'")
+searchview = rep(searchview, "v.innerHTML=h; $$('[data-q]',v).forEach(function(b){b.onclick=function(){setQuery(b.dataset.q);};}); return;", "v.innerHTML=h; $$('[data-q]',v).forEach(function(b){b.onclick=function(){setQuery(b.dataset.q);};}); renderHistBox(); loadHistory().then(function(){ if(state.route==='search' && !state.q) renderHistBox(); }); return;")
+searchview = rep(searchview, "$$('[data-cite]',v).forEach(function(b){b.onclick=function(){openDrawer(b.dataset.cite);};});", "$$('[data-cite]',v).forEach(function(b){b.onclick=function(){ recordOpened(key,b.dataset.cite); openDrawer(b.dataset.cite);};});")
 searchview = rep(searchview, "  var S=search(q), P=S.P, res=S.res;\n  var und=[]; if(P.f.period) und.push('기간 '+P.f.period.label); if(P.f.fmt) und.push('파일 형식 '+P.f.fmt.label); if(P.f.domain) und.push('카테고리 '+DOM[P.f.domain].name); if(P.toks.length) und.push('검색어 '+P.toks.join(', '));",
 """  var key=searchKey(q), S=searchCache[key];
   if(!S){ v.innerHTML='<div class="wrap"><div class="vhead"><h1 class="vt">"'+esc(q)+'"</h1></div><div class="empty">찾는 중…</div></div>'; runSearch(q,key).then(function(){ if(state.route==='search' && state.q===q) renderSearch($('#view')); }); return; }
@@ -170,7 +176,7 @@ searchview = rep(searchview, "  if(state.mode==='ans' && !state.aiPaused) h+=ren
 searchview = rep(searchview, "  if(res.length) h+=renderRecs(q,res);", "  if(res.length) h+='<div id=\"recs\">'+(S.recs?renderRecs(q,S.recs):'')+'</div>';")
 searchview = rep(searchview, "      var it=r.it, sn=bestSnippet(it,r.terms.length?r.terms:P.toks);", "      var it=r.it, sn={text:r.snippet,loc:r.loc};")
 searchview = rep(searchview, "  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open, sc=v.scrollTop; markOpened(q,id); renderSearch(v); v.scrollTop=sc; openDrawer(id); };});",
-"""  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open; markOpened(q,id); loadRecs(q,key); openDrawer(id); };});
+"""  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open; markOpened(q,id); recordOpened(key,id); loadRecs(q,key); openDrawer(id); };});
   if(res.length && !S.recs) loadRecs(q,key);
   if(state.mode==='ans' && !state.aiPaused && !S.answer) loadAnswer(q,key);""")
 searchview = rep(searchview, """    var id=b.dataset.norel, it=byId(id), key=q+'|'+id; recState.dismissed[key]=true; renderSearch(v);
@@ -247,6 +253,30 @@ drawer = rep(drawer, "    $('#dre').onclick=function(){ it.status='queued'; clos
 drawer = rep(drawer, "    $('#dtrash').onclick=function(){ trashItem(it); };", "    $('#dtrash').onclick=function(){ trashItem(base); };")
 drawer = drawer.replace("it.overrides.summaryShort", "(it.overrides||{}).summaryShort")
 
+HIST_CSS = """
+/* 최근 검색 기록 */
+.gsearch{position:relative}
+.ghist{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:45;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px}
+.gh-head{font-size:11.5px;color:var(--muted);padding:4px 8px}
+.gh-row{display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:8px;min-width:0}
+.gh-row:hover{background:var(--surface-2,rgba(127,127,127,.08))}
+.gh-row .hq{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:6px 4px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh-open{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:3px 9px;cursor:pointer}
+.hist{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.hist-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hist-head .sub{color:var(--muted);font-size:12.5px;flex:1;min-width:200px}
+.hist-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.hist-list li{border-top:1px solid var(--line);padding-top:8px}
+.hist-list li:first-child{border-top:0;padding-top:0}
+.hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hrow .hq{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--fg);font:inherit;font-weight:600;cursor:pointer;padding:2px 0}
+.hrow .hq:hover{text-decoration:underline}
+.hx{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 6px;border-radius:6px}
+.hx:hover{color:var(--fg)}
+.hopen{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+.hopen button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;color:var(--fg);border-radius:999px;padding:3px 10px;cursor:pointer;font-size:12.5px;max-width:100%}
+"""
+
 parts = [pre, core, editor, dl, uploads, srch_hl, recs, searchview, drawer, universe]
 data = open(os.path.join(os.path.dirname(__file__), 'data_layer.js'), encoding='utf-8').read()
 views = open(os.path.join(os.path.dirname(__file__), 'views_extra.js'), encoding='utf-8').read()
@@ -258,7 +288,7 @@ for bad in ['runPipeline(', 'addItem(', 'record(', 'classify(', 'search(q)', 're
         raise SystemExit(f'남은 흉내 코드: {bad} …{out[max(0,idx-120):idx+60]}')
 os.makedirs(OUT, exist_ok=True)
 open(os.path.join(OUT, 'app.js'), 'w', encoding='utf-8').write(out)
-open(os.path.join(OUT, 'app.css'), 'w', encoding='utf-8').write(css.strip() + '\n[hidden]{display:none!important}\n.muted{color:var(--muted)}\n')
+open(os.path.join(OUT, 'app.css'), 'w', encoding='utf-8').write(css.strip() + '\n[hidden]{display:none!important}\n.muted{color:var(--muted)}\n' + HIST_CSS)
 import hashlib
 ver = hashlib.sha1((css + out).encode()).hexdigest()[:8]   # 고칠 때마다 브라우저가 새 파일을 받게
 title = 'MARS · 생성형 AI 기반 개인 자료 자동 분류·검색 시스템'

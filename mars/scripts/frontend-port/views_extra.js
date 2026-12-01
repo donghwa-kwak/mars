@@ -45,13 +45,17 @@ function renderPrefsNow(v,s){
      '<div class="prow"><label for="m1">자료 분석</label>'+sel('m1',s.modelAnalyze)+'</div><div class="prow"><label for="m2">AI 답변</label>'+sel('m2',s.modelAnswer)+'</div>'+
      '<div class="prow"><label for="conc">한 번에 처리</label><input id="conc" type="number" min="1" max="4" value="'+s.concurrency+'"></div><div class="prow"><label for="maxmb">최대 파일 크기(MB)</label><input id="maxmb" type="number" min="1" max="2000" value="'+s.maxFileMb+'"></div>'+
      '<p class="note" style="margin:0">한 번에 처리하는 수는 worker를 다시 켜면 적용됩니다.</p></section>';
+  h+='<section class="card psec"><h2>검색 기록</h2><p>최근 검색 30개와 그 검색에서 열어 본 자료를 내 PC에만 저장합니다. 검색창을 누르거나 검색 첫 화면에서 다시 열 수 있어요.</p>'+
+     '<label class="switch" style="color:var(--fg)"><input type="checkbox" id="hsave" '+(s.saveSearchHistory?'checked':'')+'> 검색 기록 저장</label>'+
+     '<div><button class="btn sm" type="button" id="hwipe">검색 기록 모두 지우기</button></div></section>';
   h+='<section class="card psec"><h2>백업</h2><p>자료는 OneDrive 밖(C:\\mars\\data)에 저장하고, 백업만 OneDrive로 복사합니다.</p>'+
      '<dl class="kv"><dt>백업 방법</dt><dd>PowerShell에서 scripts\\backup.ps1 실행</dd><dt>복원 방법</dt><dd>README의 ‘백업과 복원’</dd></dl></section>';
   h+='<section class="card psec" style="grid-column:1 / -1"><h2>문서 종류</h2><p>AI는 이 '+DOC_TYPES.length+'개 중 하나를 고릅니다. 카테고리(생활·회사·학교·스크랩)는 바뀌지 않습니다.</p><div class="fmts">'+DOC_TYPES.map(function(t){return '<span class="chip">'+esc(t)+'</span>';}).join('')+'</div></section>';
   h+='</div></div>';
   v.innerHTML=h;
+  $('#hwipe').onclick=function(){ api('DELETE','/api/searches').then(loadHistory).then(function(){ toast('검색 기록을 모두 지웠어요.'); }); };
   $('#psave').onclick=function(){
-    api('PUT','/api/settings',{modelAnalyze:$('#m1').value,modelAnswer:$('#m2').value,concurrency:+$('#conc').value||1,maxFileMb:+$('#maxmb').value||500})
+    api('PUT','/api/settings',{modelAnalyze:$('#m1').value,modelAnswer:$('#m2').value,concurrency:+$('#conc').value||1,maxFileMb:+$('#maxmb').value||500,saveSearchHistory:$('#hsave').checked})
       .then(function(r){ maxFileMb=r.maxFileMb; toast('설정을 저장했습니다.'); });
   };
 }

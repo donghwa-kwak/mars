@@ -11,7 +11,7 @@ from pgvector.psycopg import register_vector
 from psycopg.rows import tuple_row
 from psycopg_pool import ConnectionPool
 
-from mars.application.ports import AiCall, Chunk, Hit, Job, Settings
+from mars.application.ports import AiCall, Chunk, Hit, Job, SearchRecord, Settings
 from mars.domain.model import Item
 
 CHANNEL = "mars_events"
@@ -59,6 +59,10 @@ class Database:
                 CREATE TABLE IF NOT EXISTS ai_calls(id bigserial PRIMARY KEY, at bigint NOT NULL, task text, model text,
                   ms int, ok boolean, note text);
                 CREATE INDEX IF NOT EXISTS ai_calls_at ON ai_calls(at);
+                CREATE TABLE IF NOT EXISTS search_history(
+                  id text PRIMARY KEY, query text NOT NULL, filters jsonb NOT NULL DEFAULT '{}'::jsonb,
+                  at bigint NOT NULL, count int NOT NULL DEFAULT 0, opened jsonb NOT NULL DEFAULT '[]'::jsonb);
+                CREATE INDEX IF NOT EXISTS search_history_at ON search_history(at DESC);
                 """)
                 row = c.execute("SELECT value FROM meta WHERE key='vector_dim'").fetchone()
                 if row is None or int(row[0]) != dim:
@@ -328,3 +332,51 @@ class PgAiLog:
         with self.db.pool.connection() as c:
             rows = c.execute("SELECT at, task, model, ms, ok, note FROM ai_calls WHERE at >= %s ORDER BY at", (at,)).fetchall()
         return [AiCall(*r) for r in rows]
+
+
+class PgHistory:
+    def __init__(self, db: Database):
+        self.db = db
+
+    @staticmethod
+    def _rec(r) -> SearchRecord:
+        return SearchRecord(r[0], r[1], r[2], r[3], r[4], list(r[5]))
+
+    def _one(self, sql: str, args) -> SearchRecord | None:
+        with self.db.pool.connection() as c:
+            r = c.execute(sql, args).fetchone()
+        return self._rec(r) if r else None
+
+    def find(self, query: str, filters: dict) -> SearchRecord | None:
+        return self._one("SELECT id, query, filters, at, count, opened FROM search_history "
+                         "WHERE query=%s AND filters=%s::jsonb", (query, json.dumps(filters, ensure_ascii=False)))
+
+    def get(self, record_id: str) -> SearchRecord | None:
+        return self._one("SELECT id, query, filters, at, count, opened FROM search_history WHERE id=%s", (record_id,))
+
+    def upsert(self, rec: SearchRecord) -> None:
+        with self.db.pool.connection() as c:
+            c.execute("""INSERT INTO search_history VALUES(%s,%s,%s::jsonb,%s,%s,%s::jsonb) ON CONFLICT(id) DO UPDATE SET
+                         query=excluded.query, filters=excluded.filters, at=excluded.at, count=excluded.count,
+                         opened=excluded.opened""",
+                      (rec.id, rec.query, json.dumps(rec.filters, ensure_ascii=False), rec.at, rec.count,
+                       json.dumps(rec.opened)))
+
+    def recent(self, limit: int) -> list[SearchRecord]:
+        with self.db.pool.connection() as c:
+            rows = c.execute("SELECT id, query, filters, at, count, opened FROM search_history "
+                             "ORDER BY at DESC LIMIT %s", (limit,)).fetchall()
+        return [self._rec(r) for r in rows]
+
+    def trim(self, keep: int) -> None:
+        with self.db.pool.connection() as c:
+            c.execute("""DELETE FROM search_history WHERE id NOT IN
+                         (SELECT id FROM search_history ORDER BY at DESC LIMIT %s)""", (keep,))
+
+    def delete(self, record_id: str) -> None:
+        with self.db.pool.connection() as c:
+            c.execute("DELETE FROM search_history WHERE id=%s", (record_id,))
+
+    def clear(self) -> None:
+        with self.db.pool.connection() as c:
+            c.execute("DELETE FROM search_history")

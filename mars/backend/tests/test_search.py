@@ -100,3 +100,48 @@ def test_자료_상세의_관련_자료():
     plan = next(i for i in p.items.all() if i.title == "고객사 A 파일럿 계획서")
     rel = [x.title for x, _ in RelatedOf(p).execute(plan.id)]
     assert "오사카 여행 일정표" not in rel
+
+
+# ---- 유사도 추천 개선(AI 판단 없이): 실제 자료에서 추천이 0개였던 문제 ----
+LECTURE = {
+    "제5장 네트워크 접근통제.md": "# 제5장 네트워크 접근통제\n\nRADIUS PAP CHAP EAP 인증 서버 NAS 정책\n\nIEEE 802.1X EAP 인증 흐름과 AP 연동, Wi-Fi 접속 통제\n\n" + " ".join(f"접근단어{i}" for i in range(120)),
+    "제7장 무선네트워크 보안.md": "# 제7장 무선네트워크 보안\n\nIEEE 802.11i STA AP 4-way handshake PMK MIC\n\nEAP 인증 이후 Wi-Fi 암호 키 분배와 취약점 위협 MAC\n\n" + " ".join(f"무선단어{i}" for i in range(150)),
+    "제6장 전송-레벨 보안.md": "# 제6장 전송-레벨 보안\n\nSSL TLS handshake Certificate CA MAC ECDH 취약점 위협\n\n" + " ".join(f"전송단어{i}" for i in range(140)),
+    "분실물서비스 1차계획서.md": "# 분실물서비스 1차계획서\n\n주공정 단위시험 모듈 비용 단가 일정\n\n" + " ".join(f"일차단어{i}" for i in range(60)),
+    "분실물서비스 2차계획서.md": "# 분실물서비스 2차계획서\n\n주공정 단위시험 모듈 비용 리뷰 지연 공수\n\n" + " ".join(f"이차단어{i}" for i in range(90)),
+}
+
+
+def lectures():
+    p = ports()
+    for name, text in LECTURE.items():
+        upload(p, name, text)
+    drain(p)
+    return p
+
+
+def test_긴_문서도_공통_핵심어로_추천된다():
+    p = lectures()
+    _, res = SearchItems(p).execute("접근통제")
+    recs = Recommend(p).execute("접근통제", [r.item.id for r in res], [], [r.score for r in res])
+    assert recs and recs[0].item.title == "제7장 무선네트워크 보안"
+    assert {"EAP", "Wi"} & set(recs[0].words)
+    assert all("분실물" not in r.item.title for r in recs)
+
+
+def test_검색_결과에_이미_있는_자료도_추천된다():
+    p = lectures()
+    _, res = SearchItems(p).execute("분실물서비스")       # 두 계획서가 모두 결과에 나온다
+    assert len(res) == 2
+    recs = Recommend(p).execute("분실물서비스", [r.item.id for r in res], [res[0].item.id], [r.score for r in res])
+    assert [r.item.title for r in recs] == [res[1].item.title] and recs[0].in_results
+    assert recs[0].pct >= 50
+
+
+def test_흔한_단어_하나만_맞는_자료는_검색_결과에서_뺀다():
+    p = ports()
+    upload(p, "분실물 서비스 계획서.md", "# 분실물 서비스 계획서\n\n분실물 접수와 보관 계획")
+    upload(p, "네트워크 서비스 개요.md", "# 네트워크 서비스 개요\n\nDNS DHCP 서비스")
+    drain(p)
+    _, res = SearchItems(p).execute("분실물 서비스 계획")
+    assert [r.item.title for r in res] == ["분실물 서비스 계획서"]

@@ -65,6 +65,18 @@ class Settings:
     max_file_mb: int = 500
     ai_paused_until: int | None = None   # 한도에 걸려 AI 분석을 멈춘 시각까지
     last_limit_at: int | None = None
+    save_search_history: bool = True     # 최근 검색 기록 저장(설정에서 끌 수 있음)
+
+
+@dataclass
+class SearchRecord:
+    """최근 검색 한 건: 검색어·필터·검색 시각·결과 수·그 검색에서 열어 본 자료(최근 순)."""
+    id: str
+    query: str
+    filters: dict
+    at: int
+    count: int
+    opened: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -157,6 +169,17 @@ class FeedbackRepository(Protocol):
     def dismiss(self, key: str, item_id: str) -> None: ...
     def undismiss(self, key: str, item_id: str) -> None: ...
     def dismissed(self, key: str) -> set[str]: ...
+
+
+class SearchHistory(Protocol):
+    """최근 검색 기록."""
+    def find(self, query: str, filters: dict) -> SearchRecord | None: ...
+    def get(self, record_id: str) -> SearchRecord | None: ...
+    def upsert(self, rec: SearchRecord) -> None: ...
+    def recent(self, limit: int) -> list[SearchRecord]: ...
+    def trim(self, keep: int) -> None: ...
+    def delete(self, record_id: str) -> None: ...
+    def clear(self) -> None: ...
 
 
 class AiCallLog(Protocol):

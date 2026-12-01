@@ -4,7 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .ports import (AiAssistant, AiCallLog, ArchiveWriter, BlobStore, Clock, DocumentConverter, Embedder, Events,
-                    FeedbackRepository, IdGenerator, ItemRepository, JobQueue, SearchIndex, SettingsRepository, Tokenizer)
+                    FeedbackRepository, IdGenerator, ItemRepository, JobQueue, SearchHistory, SearchIndex, SettingsRepository,
+                    Tokenizer)
 
 
 @dataclass
@@ -24,6 +25,7 @@ class Ports:
     archive: ArchiveWriter
     clock: Clock
     ids: IdGenerator
+    history: SearchHistory
 
     def changed(self, item_id: str | None = None) -> None:
         self.events.publish("item.changed" if item_id else "items.changed", {"id": item_id} if item_id else {})

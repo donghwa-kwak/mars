@@ -15,6 +15,8 @@ from .ports import AiCall, AiLimitReached, AiUnavailable
 
 RRF_K = 60
 SEMANTIC_MIN = 0.5           # 의미 검색만으로 찾을 때의 최소 유사도(bge-m3 기준)
+MIN_SIM = 0.2                # 연관 자료로 보여 줄 최소 유사도(연관도 45%)
+SINGLETON_WEIGHT = 0.3       # 한 자료에만 있는 단어의 무게(유사도에 보탬은 없고 긴 문서를 묽게 하므로 낮춘다)
 DAY = 86_400_000
 LOC_WORD = {"pdf": "쪽", "docx": "쪽", "hwp": "쪽", "pptx": "슬라이드", "xlsx": "시트", "csv": "시트", "jpg": "이미지",
             "url": "본문", "yt": "구간", "note": "문단", "md": "문단", "txt": "문단"}
@@ -108,24 +110,31 @@ class SearchItems:
                 if item_id in items:
                     scores[item_id] = scores.get(item_id, 0) + 0.5 / (RRF_K + rank)
         # 3) 의미 검색(임베딩)
+        semantic: set[str] = set()
         if getattr(self.p.embedder, "meaningful", False):
             vec = self.p.embedder.embed([q])[0]
             hits = [h for h in self.p.index.semantic(vec, 100) if h.score >= SEMANTIC_MIN]
             for rank, item_id in enumerate(self._rank_items(hits)):
                 if item_id in items:
                     scores[item_id] = scores.get(item_id, 0) + 1 / (RRF_K + rank)
+                    semantic.add(item_id)
 
+        # 띄어 쓴 말이 여럿이면 절반 이상이 들어 있어야 한다(‘서비스’ 같은 흔한 말 하나만 맞는 자료는 뺀다)
+        need = math.ceil(len(pq.groups) / 2) if len(pq.groups) >= 2 else 1
         out = []
-        for item_id, sc in sorted(scores.items(), key=lambda kv: (-kv[1], -items[kv[0]].saved_at))[:limit]:
+        for item_id, sc in sorted(scores.items(), key=lambda kv: (-kv[1], -items[kv[0]].saved_at)):
             it = items[item_id]
             hay = (it.title + " " + " ".join(it.tags) + " " + it.summary_long + " " + P.body_of(it)).lower()
+            covered = sum(1 for g in pq.groups if any(t.lower() in hay for t in g))
+            if covered < need and item_id not in semantic:
+                continue
             matched = [t for t in pq.terms if t.lower() in hay] or [s for s in syn if s.lower() in hay]
             if it.title and any(t.lower() in it.title.lower() for t in pq.terms):
                 sc += 0.02  # 제목에 있으면 조금 위로
             text, loc = best_snippet(it, matched or pq.terms)
             out.append(Result(it, sc, item_id not in lexical, matched, text, loc))
         out.sort(key=lambda r: (-r.score, -r.item.saved_at))
-        return pq, out
+        return pq, out[:limit]
 
     @staticmethod
     def _rank_items(hits) -> list[str]:
@@ -152,29 +161,35 @@ class Rec:
     anchor: Item
     from_opened: bool
     line: str
+    in_results: bool = False
 
 
 class _Corpus:
-    """자료마다 제목×2 + 본문 단어의 TF-IDF 벡터."""
+    """자료마다 단어 가중치(TF-IDF) 벡터. 제목 ×3, AI가 붙인 태그·요약 ×2, 본문 ×1.
+    한 자료에만 있는 단어는 유사도에 보탬이 안 되면서 긴 문서의 점수만 묽게 만들므로 무게를 낮춘다."""
 
     def __init__(self, p: Ports, items: list[Item]):
         self.p = p
         self.items = items
         self.tokens: dict[str, list[str]] = {}
         self.title_tokens: dict[str, list[str]] = {}
+        self.ai_tokens: dict[str, list[str]] = {}
         df: dict[str, int] = {}
         type_tf: dict[str, dict[str, int]] = {}
         in_title: set[str] = set()
         for it in items:
             toks = self._usable_words(p.index.item_tokens(it.id) or p.tokenizer.nouns(it.title + " " + P.body_of(it)))
             tt = self._usable_words(p.tokenizer.nouns(it.title))
-            self.tokens[it.id], self.title_tokens[it.id] = toks, tt
-            for w in set(toks) | set(tt):
+            at = self._usable_words(p.tokenizer.nouns(" ".join(it.tags) + " " + it.summary_long))
+            self.tokens[it.id], self.title_tokens[it.id], self.ai_tokens[it.id] = toks, tt, at
+            for w in set(toks) | set(tt) | set(at):
                 df[w] = df.get(w, 0) + 1
                 d = type_tf.setdefault(it.doc_type, {})
                 d[w] = d.get(w, 0) + 1
             in_title.update(tt)
         self.df, self.type_tf, self.in_title, self.n = df, type_tf, in_title, max(1, len(items))
+        # 너무 흔한 단어의 기준: 자료가 적으면 60%, 많으면 10% 넘게 나오는 단어
+        self.max_df = max(2.0, min(self.n * 0.6, max(6.0, self.n * 0.1)))
         self._vec: dict[str, dict[str, float]] = {}
 
     @staticmethod
@@ -185,8 +200,8 @@ class _Corpus:
     def usable(self, w: str, it: Item) -> bool:
         n = self.df.get(w, 0)
         same_type = self.type_tf.get(it.doc_type, {}).get(w, 0)
-        # 너무 흔한 단어, 같은 종류 문서마다 나오는 양식 단어는 근거에서 뺀다
-        return 0 < n <= max(6, self.n * 0.1) and not (same_type >= 3 and w not in self.in_title)
+        # 한 자료에만 있는 단어, 너무 흔한 단어, 같은 종류 문서마다 나오는 양식 단어는 뺀다
+        return 1 <= n <= self.max_df and not (same_type >= 3 and w not in self.in_title)
 
     def vec(self, it: Item) -> dict[str, float]:
         if it.id in self._vec:
@@ -194,9 +209,12 @@ class _Corpus:
         tf: dict[str, float] = {}
         for w in self.title_tokens.get(it.id, []):
             tf[w] = tf.get(w, 0) + 2
+        for w in self.ai_tokens.get(it.id, []):
+            tf[w] = tf.get(w, 0) + 1
         for w in self.tokens.get(it.id, []):
             tf[w] = tf.get(w, 0) + 1
-        v = {w: (1 + math.log(c)) * math.log((self.n + 1) / self.df.get(w, 1)) for w, c in tf.items() if self.usable(w, it)}
+        v = {w: (1 + math.log(c)) * math.log((self.n + 1) / self.df.get(w, 1)) * (SINGLETON_WEIGHT if self.df.get(w, 0) < 2 else 1.0)
+             for w, c in tf.items() if self.usable(w, it)}
         norm = math.sqrt(sum(x * x for x in v.values())) or 1.0
         v = {w: x / norm for w, x in v.items()}
         self._vec[it.id] = v
@@ -228,12 +246,13 @@ class Recommend:
         items = [i for i in self.p.items.all() if i.searchable]
         by_id = {i.id: i for i in items}
         corpus = _Corpus(self.p, items)
-        anchors: list[tuple[Item, float, bool]] = [(by_id[i], 1.5, True) for i in opened_ids[:3] if i in by_id]
-        scores = scores or [1.0] * len(result_ids)
-        top = max(scores) if scores else 0
-        for rid, sc in list(zip(result_ids, scores))[:8]:
-            if sc >= top * 0.5 and rid in by_id and all(a[0].id != rid for a in anchors) and len(anchors) < 7:
-                anchors.append((by_id[rid], 1.0, False))
+        # 기준 자료: 방금 열어본 자료가 있으면 그것(최근 3개), 없으면 검색 1위.
+        # 기준이 아닌 검색 결과는 그대로 후보로 남겨, 기준 자료와 내용이 비슷한 순서로 다시 보여 준다.
+        anchors: list[tuple[Item, float, bool]] = [(by_id[i], 1.0, True) for i in opened_ids[:3] if i in by_id]
+        if not anchors:
+            first = next((rid for rid in result_ids if rid in by_id), None)
+            if first:
+                anchors.append((by_id[first], 1.0, False))
         if not anchors:
             return []
         intent: dict[str, float] = {}
@@ -244,10 +263,12 @@ class Recommend:
         intent = {t: x / n2 for t, x in intent.items()}
         meaningful = getattr(self.p.embedder, "meaningful", False)
         anchor_vecs = {it.id: self.p.index.item_vector(it.id) for it, _, _ in anchors} if meaningful else {}
-        skip = set(result_ids) | (exclude or set()) | self.p.feedback.dismissed(key)
+        # 기준 자료만 빼고, 검색 결과에 이미 있는 자료도 비슷하면 추천한다(자료가 적으면 관련 자료가 모두 결과에 있으므로)
+        skip = {a[0].id for a in anchors} | (exclude or set()) | self.p.feedback.dismissed(key)
+        in_results = set(result_ids)
         out = []
         for c in items:
-            if c.id in skip or any(c.id == a[0].id for a in anchors):
+            if c.id in skip:
                 continue
             cv = corpus.vec(c)
             sim = _cos(cv, intent)
@@ -255,7 +276,7 @@ class Recommend:
                 v = self.p.index.item_vector(c.id)
                 best_v = max((_vcos(v, av) for av in anchor_vecs.values()), default=0)
                 sim = 0.6 * sim + 0.4 * max(0.0, (best_v - 0.45) / 0.55)
-            if sim < 0.08:
+            if sim < MIN_SIM:
                 continue
             best = max(((_cos(cv, corpus.vec(a[0])), a) for a in anchors), key=lambda x: x[0])
             anchor = best[1]
@@ -276,7 +297,7 @@ class Recommend:
             if len(line) > 70:
                 line = line[:68] + "…"
             recs.append(Rec(c, min(99, round(math.sqrt(sim) * 100)), words, any(w in c.title for w in words),
-                            anchor[0], anchor[2], line))
+                            anchor[0], anchor[2], line, c.id in in_results))
         return recs
 
 

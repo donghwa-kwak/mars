@@ -38,6 +38,7 @@ class Period:
 class ParsedQuery:
     text: str
     terms: list[str] = field(default_factory=list)
+    groups: list[list[str]] = field(default_factory=list)   # 띄어 쓴 말 하나 → 그 말에서 나온 검색어들
     period: Period | None = None
     formats: list[str] | None = None
     format_label: str | None = None
@@ -109,10 +110,15 @@ def parse_query(q: str, now_ms: int, tokenize: Callable[[str], list[str]] = defa
         elif w in STOP or b in STOP:
             continue
         else:
+            group = []
             for t in tokenize(w):
                 # 한 글자 검색어(고객사 A의 A 등)는 거의 모든 자료에 있어 조건으로 쓰지 않는다
-                if len(t) >= 2 and t not in STOP and t not in pq.terms:
-                    pq.terms.append(t)
+                if len(t) >= 2 and t not in STOP and t not in group:
+                    group.append(t)
+                    if t not in pq.terms:
+                        pq.terms.append(t)
+            if group:
+                pq.groups.append(group)
     return pq
 
 
