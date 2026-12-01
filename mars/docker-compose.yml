@@ -69,7 +69,8 @@ services:
 
 secrets:
   claude_token:
-    file: ./secrets/claude_token
+    # 구독 토큰은 OneDrive 밖에 둔다(동기화로 클라우드에 올라가지 않게). .env의 CLAUDE_TOKEN_PATH로 위치를 정한다
+    file: ${CLAUDE_TOKEN_PATH:-./secrets/claude_token}
 
 volumes:
   pgdata:

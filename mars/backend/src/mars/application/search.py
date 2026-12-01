@@ -142,8 +142,12 @@ class SearchItems:
             if covered < need and item_id not in semantic:
                 continue
             matched = [t for t in pq.terms if t.lower() in hay] or [s for s in syn if s.lower() in hay]
-            if it.title and any(t.lower() in it.title.lower() for t in pq.terms):
-                sc += 0.02  # 제목에 있으면 조금 위로
+            # 제목에 검색어가 들어 있으면 위로. 띄어 쓴 말 중 제목에 든 비율만큼(‘네트워크 접근통제’ 검색에서
+            # 제목에 둘 다 있는 ‘제5장 네트워크 접근통제’가 ‘네트워크’만 있는 ‘제7장 무선네트워크 보안’보다 앞서게)
+            if it.title and pq.groups:
+                low = it.title.lower()
+                in_title = sum(1 for g in pq.groups if any(t.lower() in low for t in g))
+                sc += 0.03 * in_title / len(pq.groups)
             text, loc = best_snippet(it, matched or pq.terms)
             out.append(Result(it, sc, item_id not in lexical, matched, text, loc))
         out.sort(key=lambda r: (-r.score, -r.item.saved_at))

@@ -18,12 +18,24 @@ docker compose up -d --build
 브라우저에서 <http://127.0.0.1:8080> 을 엽니다.
 
 - `.env`에서 `COMPOSE_PROFILES=semantic`이면 의미 검색 모델(bge-m3, 약 2.3GB)을 처음 한 번 내려받습니다.
-  빠르게 시험만 하려면 `COMPOSE_PROFILES=`와 `EMBEDDER_URL=`를 비우세요. 키워드 검색만으로도 동작합니다.
+  모델은 Docker 메모리를 약 5GB 씁니다. 빠르게 시험만 하거나 메모리가 부족하면 `COMPOSE_PROFILES=`와 `EMBEDDER_URL=`를 비우세요.
+  키워드 검색만으로도 동작합니다(의미 모델을 켜고 끄면 기존 자료는 검색 색인만 다시 만들고, AI 분석은 다시 하지 않습니다).
+
+## 주요 기능
+
+- 끌어다 놓기·여러 파일·폴더 통째로·붙여넣기 → 파일 읽기 → 검색 준비 → Claude 분석(분류·요약·태그)
+- 정리 단계 막대와 남은 시간, 실패 다시 시도·파일 바꾸기, 민감한 이름 확인, 같은 이름 파일 새 버전 묶기
+- 검색(형태소 키워드 + 의미 검색, ‘이렇게 이해했어요’), AI 답변(문장마다 출처), 요약
+- 연관성이 높은 자료(AI 호출 없이 제목·본문 유사도 + 의미 유사도, 근거 단어 표시)
+- 최근 검색 기록(다시 열기), 외국어 자료 번역(원할 때만, 예상 시간·진행률), 메모 쓰기·편집·버전
+- 자료 상세(원본 미리보기, 정보 고치기, 관련 자료), 원본 ZIP 내려받기, 3D 지도, 진행 상황, 설정
+- 점검용 예시 파일: `samples/`(체크리스트는 `samples/README.md`)
 
 ## Claude 구독 연결
 
 1. 내 PC에 Claude Code를 설치하고 내 구독 계정으로 로그인합니다.
-2. PowerShell에서 `claude setup-token`을 실행해 나온 토큰을 `secrets\claude_token` 파일에 붙여넣습니다(이 파일은 git에 올리지 않습니다).
+2. PowerShell에서 `claude setup-token`(설치가 없으면 `npx.cmd -y @anthropic-ai/claude-code setup-token`)을 실행해 나온 토큰을
+   `C:\mars\secrets\claude_token` 파일에 붙여넣습니다. **OneDrive 밖**에 두어 클라우드로 동기화되지 않게 합니다(위치는 `.env`의 `CLAUDE_TOKEN_PATH`).
 3. `.env`에서 `AI_PROVIDER=claude`로 바꾸고 `docker compose up -d`를 다시 실행합니다.
 
 `ANTHROPIC_API_KEY`가 설정돼 있으면 요금이 나올 수 있으므로 worker가 시작하지 않습니다.
@@ -70,7 +82,7 @@ docker compose run --rm --no-deps -w /app/backend app lint-imports     # 층 규
 |---|---|---|
 | 표 16개 | 자료 정보는 `items` 표 하나(jsonb)에 모으고, 검색 조각·작업·설정·연관 피드백·AI 기록만 따로 | 1인용 규모에서 단순함이 더 중요 |
 | 화면: TypeScript + Vite | 프로토타입 JS를 변환 스크립트로 옮김(`scripts/frontend-port`) | 프로토타입과 화면을 똑같이 유지 |
-| 연관 자료에 Claude 판단 | 임베딩 유사도 + 근거 단어(TF‑IDF)만 사용 | Pro 사용량 절약 |
+| 연관 자료에 Claude 판단 | 근거 단어(TF‑IDF, 복합어는 한 개념) + bge-m3 의미 유사도(제목·태그·요약 조각) | Pro 사용량 절약. 실제 자료 검증: 틀린 추천 25%→0~10%, 놓침 50%→8% |
 | AI 답변을 이벤트로 전달 | app → worker HTTP 부탁 | 구조가 단순하고 토큰은 여전히 worker에만 |
 | hwp: pyhwp + LibreOffice | HWP 5.0 본문을 직접 읽음(olefile) | 이미지가 가볍고 암호·배포용 문서도 구분 |
 | 유튜브 자막, 카톡 내보내기, 자동 가져오기 폴더 | 2·3단계 | 로드맵대로 |

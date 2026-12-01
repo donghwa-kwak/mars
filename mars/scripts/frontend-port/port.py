@@ -157,6 +157,8 @@ recs = rep(recs, "function renderRecs(q,res){\n  var R=recommend(q,res); if(!R.l
 recs = rep(recs, '<span class="ai-label">AI 분석 · 예시</span>', '<span class="ai-label">내용 분석</span>')
 recs = rep(recs, "'<p class=\"rec-why\">\\''+esc(r.anchor.title)+'\\'", "'<p class=\"rec-why\">\\''+esc(r.anchorTitle)+'\\'")
 recs = recs.replace("r.it.", "r.item.").replace("r.it,", "r.item,")
+# 카드의 본문 발췌 줄은 빼고(사용자 요청: 근거 문장으로 충분), 제목·근거만 보여 준다
+recs = rep(recs, "(r.line?'<p class=\"rec-line\">'+hl(r.line,r.words)+'</p>':'')+", "")
 recs = rep(recs, "검색어와 직접 맞지 않아 목록에는 없던 자료예요.", "제목·본문에 함께 나오는 핵심 단어와 내용의 뜻으로 유사도를 재요.")
 recs = rep(recs, "(r.inTitle?'제목·본문':'본문')+'에서 '+r.words.map(function(w){return '\\''+esc(w)+'\\'';}).join(', ')+' 내용이 비슷해요</p>'", "whyText(r)+'</p>'")
 recs = rep(recs, "'<span class=\"lv '+(r.pct>=55?'h':'m')+'\">연관도 '+r.pct+'%</span>", "(r.inResults?'<span class=\"when\">검색 결과에도 있음</span>':'')+'<span class=\"lv '+(r.pct>=55?'h':'m')+'\">연관도 '+r.pct+'%</span>")
@@ -177,7 +179,8 @@ searchview = rep(searchview, "  var S=search(q), P=S.P, res=S.res;\n  var und=[]
   if(!S){ v.innerHTML='<div class="wrap"><div class="vhead"><h1 class="vt">"'+esc(q)+'"</h1></div><div class="empty">찾는 중…</div></div>'; runSearch(q,key).then(function(){ if(state.route==='search' && state.q===q) renderSearch($('#view')); }); return; }
   var res=S.res, und=S.understood, P={toks:S.terms};""")
 searchview = rep(searchview, "  if(state.mode==='ans' && !state.aiPaused) h+=renderAnswer(q,res);", "  if(state.mode==='ans' && !state.aiPaused) h+='<div id=\"ans\">'+renderAnswer(q,key)+'</div>';")
-searchview = rep(searchview, "  if(res.length) h+=renderRecs(q,res);", "  if(res.length) h+='<div id=\"recs\">'+(S.recs?renderRecs(q,S.recs):'')+'</div>';")
+# 연관성이 높은 자료 카드는 검색 결과 목록 바로 위(사용자 요청)
+searchview = rep(searchview, "  if(res.length) h+=renderRecs(q,res);\n", "  if(res.length) h+='<div id=\"recs\">'+(S.recs?renderRecs(q,S.recs):'')+'</div>';\n")
 searchview = rep(searchview, "      var it=r.it, sn=bestSnippet(it,r.terms.length?r.terms:P.toks);", "      var it=r.it, sn={text:r.snippet,loc:r.loc};")
 searchview = rep(searchview, "  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open, sc=v.scrollTop; markOpened(q,id); renderSearch(v); v.scrollTop=sc; openDrawer(id); };});",
 """  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open; markOpened(q,id); recordOpened(key,id); loadRecs(q,key); openDrawer(id); };});

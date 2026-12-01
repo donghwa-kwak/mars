@@ -213,3 +213,14 @@ def test_흔한_단어_기준은_자료_수의_25퍼센트():
     c.n = 40
     c.max_df = _Corpus.common_limit(40)
     assert c.max_df == 10 and _Corpus.common_limit(7) == pytest.approx(4.2) and _Corpus.common_limit(4) == 2.4
+
+
+def test_제목에_검색어가_더_많이_든_자료가_먼저():
+    """회귀: ‘네트워크 접근통제’ 검색에서 제5장(제목에 둘 다)과 제7장(제목에 ‘네트워크’만)의 점수 차가 거의 없었다."""
+    p = ports()
+    upload(p, "제5장 네트워크 접근통제.md", "# 제5장 네트워크 접근통제\n\n접근통제 정책과 RADIUS 인증")
+    upload(p, "제7장 무선네트워크 보안.md", "# 제7장 무선네트워크 보안\n\n무선 구간의 접근통제, 네트워크 접근통제와 802.1X, 접근통제 목록")
+    drain(p)
+    _, res = SearchItems(p).execute("네트워크 접근통제")
+    assert [r.item.title for r in res][:2] == ["제5장 네트워크 접근통제", "제7장 무선네트워크 보안"]
+    assert res[0].score - res[1].score > 0.01

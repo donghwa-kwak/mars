@@ -410,7 +410,7 @@ function renderRecs(q,R){
       '<div class="meter sm" aria-hidden="true"><i style="width:'+r.pct+'%"></i></div>'+
       '<button class="ititle" type="button" data-open="'+r.item.id+'">'+hl(r.item.title,r.words)+'</button>'+
       '<p class="rec-why">\''+esc(r.anchorTitle)+'\'와(과) '+whyText(r)+'</p>'+
-      (r.line?'<p class="rec-line">'+hl(r.line,r.words)+'</p>':'')+
+      
       '<div class="rec-act"><button class="btn sm" type="button" data-open="'+r.item.id+'">열기</button><button class="btn sm ghost" type="button" data-norel="'+r.item.id+'">관련 없음</button></div></li>';
   });
   return h+'</ol></section>';
