@@ -168,6 +168,9 @@ universe = cut(js, '/* ================= 자료 우주 (FR-3D) =================
 searchview = rep(searchview, "    h+='<div class=\"suggest\">'", "    h+='<div id=\"histbox\">'+historyHtml(searchHist)+'</div>';\n    h+='<div class=\"suggest\">'")
 searchview = rep(searchview, "v.innerHTML=h; $$('[data-q]',v).forEach(function(b){b.onclick=function(){setQuery(b.dataset.q);};}); return;", "v.innerHTML=h; $$('[data-q]',v).forEach(function(b){b.onclick=function(){setQuery(b.dataset.q);};}); renderHistBox(); loadHistory().then(function(){ if(state.route==='search' && !state.q) renderHistBox(); }); return;")
 searchview = rep(searchview, "$$('[data-cite]',v).forEach(function(b){b.onclick=function(){openDrawer(b.dataset.cite);};});", "$$('[data-cite]',v).forEach(function(b){b.onclick=function(){ recordOpened(key,b.dataset.cite); openDrawer(b.dataset.cite);};});")
+core = rep(core, "'<span class=\"fmt\">'+esc(FMT[it.fmt]||'파일')+'</span>'+\n      (it.source==='write'", "'<span class=\"fmt\">'+esc(FMT[it.fmt]||'파일')+'</span>'+langChip(it)+trBadge(it)+\n      (it.source==='write'")
+core = rep(core, "h+='<span class=\"badge b-run\">정리 중 '+running+'개</span><span>보통 1분 안에 끝나요. 이 화면을 떠나도 계속 진행됩니다.</span>';", "h+='<span class=\"badge b-run\">정리 중 '+running+'개</span><span>'+etaText()+' 이 화면을 떠나도 계속 진행됩니다.</span>';")
+searchview = rep(searchview, "<span class=\"fmt\">'+esc(FMT[it.fmt])+'</span><span class=\"when\">'+fdate(it.saved)+' 저장</span>", "<span class=\"fmt\">'+esc(FMT[it.fmt])+'</span>'+langChip(it)+'<span class=\"when\">'+fdate(it.saved)+' 저장</span>")
 searchview = rep(searchview, "  var S=search(q), P=S.P, res=S.res;\n  var und=[]; if(P.f.period) und.push('기간 '+P.f.period.label); if(P.f.fmt) und.push('파일 형식 '+P.f.fmt.label); if(P.f.domain) und.push('카테고리 '+DOM[P.f.domain].name); if(P.toks.length) und.push('검색어 '+P.toks.join(', '));",
 """  var key=searchKey(q), S=searchCache[key];
   if(!S){ v.innerHTML='<div class="wrap"><div class="vhead"><h1 class="vt">"'+esc(q)+'"</h1></div><div class="empty">찾는 중…</div></div>'; runSearch(q,key).then(function(){ if(state.route==='search' && state.q===q) renderSearch($('#view')); }); return; }
@@ -205,6 +208,10 @@ searchview = rep(searchview, "  var list=ids.length? ids.map(byId).filter(Boolea
 drawer = rep(drawer, "function openDrawer(id){ if(closeGuard && !closeGuard()) return; closeGuard=null; drawerId=id; drawerTab='preview'; if(!$('#drawer-root').firstChild) lastFocus=document.activeElement; renderDrawer(); }",
              "function openDrawer(id){ if(closeGuard && !closeGuard()) return; closeGuard=null; drawerId=id; drawerTab='preview'; if(!$('#drawer-root').firstChild) lastFocus=document.activeElement; renderDrawer(); fetchFull(id).then(function(){ if(drawerId===id && !closeGuard) renderDrawer(); }); loadRelated(id); }")
 drawer = re.sub(r"function relatedOf\(it\)\{.*?\n\}\n", "", drawer, count=1, flags=re.S)
+drawer = rep(drawer, "[['preview','미리보기'],['text','텍스트'],['info','정보 수정']].map(", "drawerTabs(it).map(")
+drawer = rep(drawer, "  h+='<div class=\"dtabs\" role=\"tablist\">'", "  h+=translationBox(it);\n  h+='<div class=\"dtabs\" role=\"tablist\">'")
+drawer = rep(drawer, "  if(drawerTab==='preview'){", "  if(drawerTab==='tr' && !it.translation) drawerTab='preview';\n  if(drawerTab==='tr'){ h+=translationTab(it); }\n  else if(drawerTab==='preview'){")
+drawer = rep(drawer, "  $$('[data-dt]',root).forEach(function(b){b.onclick=function(){drawerTab=b.dataset.dt;renderDrawer();};});", "  $$('[data-dt]',root).forEach(function(b){b.onclick=function(){drawerTab=b.dataset.dt;renderDrawer();};});\n  bindTranslation(it,root);")
 drawer = rep(drawer, "function renderPreview(it){\n", "function renderPreview(it){\n  if(!it.pages) return '<div class=\"empty\">불러오는 중…</div>';\n")
 drawer = rep(drawer, "  if(it.fmt==='jpg') return '<div class=\"imgph\">'+esc(it.title)+'<br><small>(이미지 미리보기 자리)</small></div><div class=\"md\">'+esc([].concat.apply([],it.pages).join('\\n'))+'</div>';",
              "  if(it.fmt==='jpg') return '<div class=\"paper\" style=\"padding:8px\"><img src=\"/api/items/'+it.id+'/original?inline=1\" alt=\"'+esc(it.title)+'\" style=\"max-width:100%;border-radius:8px;display:block\"></div><div class=\"md\">'+esc([].concat.apply([],it.pages||[]).join('\\n'))+'</div>';")
@@ -254,6 +261,13 @@ drawer = rep(drawer, "    $('#dtrash').onclick=function(){ trashItem(it); };", "
 drawer = drawer.replace("it.overrides.summaryShort", "(it.overrides||{}).summaryShort")
 
 HIST_CSS = """
+/* 번역 */
+.trbox{margin:0 20px 8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,transparent);display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.trbox .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trbox .sub{color:var(--muted);font-size:12.5px}
+.trbox .meter{height:6px}
+.trtext{line-height:1.75}
+
 /* 최근 검색 기록 */
 .gsearch{position:relative}
 .ghist{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:45;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px}

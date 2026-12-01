@@ -203,7 +203,9 @@ class Overview:
         s = self.p.settings.load()
         calls = self.p.ai_log.since(now - 5 * 3600_000)
         paused = bool(s.ai_paused_until and now < s.ai_paused_until)
+        from .translate import processing_eta
         return {
+            "eta": processing_eta(self.p),
             "counts": count,
             "doneToday": sum(1 for i in items if i.status == Status.DONE and i.saved_at >= now - DAY),
             "needsCheck": sum(1 for i in items if i.needs_check or i.status == Status.HELD or i.same_name_of),

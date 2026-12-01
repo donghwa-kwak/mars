@@ -18,6 +18,7 @@ from mars.application.history import (ClearSearches, DeleteSearch, ListSearches,
 from mars.application.items import (BulkCategory, DownloadOriginals, GetItem, ListItems, Overview, RestoreItems,
                                     SaveSettings, TrashItems, UpdateItemInfo, settings_dict)
 from mars.application.pipeline import ProbeAi, Reanalyze, RetryFailed, RetryItem
+from mars.application.translate import CancelTranslation, EstimateTranslation, RequestTranslation
 from mars.application.search import (AnswerQuestion, DismissRecommendation, Filters, Recommend, RelatedOf,
                                      SearchItems)
 
@@ -112,6 +113,19 @@ def create_app(p: Ports) -> FastAPI:
         if action == "reanalyze":
             return {"count": Reanalyze(p).execute(ids)}
         raise Invalid("알 수 없는 처리")
+
+    # ---------- 번역(원할 때만) ----------
+    @app.get("/api/items/{item_id}/translation/estimate")
+    def translation_estimate(item_id: str):
+        return EstimateTranslation(p).execute(item_id)
+
+    @app.post("/api/items/{item_id}/translate")
+    def translate(item_id: str):
+        return item_light(RequestTranslation(p).execute(item_id))
+
+    @app.delete("/api/items/{item_id}/translation")
+    def cancel_translation(item_id: str):
+        return item_light(CancelTranslation(p).execute(item_id))
 
     @app.get("/api/items/{item_id}/related")
     def related(item_id: str):

@@ -150,7 +150,7 @@ function renderInbox(v){
   h+='<button type="button" class="stage warn" data-tab="check" aria-pressed="'+(tab==='check')+'"><b>'+S.check.length+'</b><span>확인 필요</span></button>';
   h+='<button type="button" class="stage crit" data-tab="fail" aria-pressed="'+(tab==='fail')+'"><b>'+S.fail.length+'</b><span>실패</span></button>';
   h+='</div><div class="flow-foot">';
-  if(running) h+='<span class="badge b-run">정리 중 '+running+'개</span><span>보통 1분 안에 끝나요. 이 화면을 떠나도 계속 진행됩니다.</span>';
+  if(running) h+='<span class="badge b-run">정리 중 '+running+'개</span><span>'+etaText()+' 이 화면을 떠나도 계속 진행됩니다.</span>';
   else h+='<span class="badge b-ok">대기 중인 자료 없음</span><span>넣은 자료가 모두 정리됐어요.</span>';
   if(state.aiPaused) h+='<span class="badge b-warn">AI 사용량 한도로 AI 분석만 멈춤 · 검색은 가능</span>';
   if(S.fail.length) h+='<button class="btn sm" type="button" id="retryall">실패 '+S.fail.length+'건 모두 다시 시도</button>';
@@ -169,7 +169,7 @@ function renderInbox(v){
     var showTrack=it.status!=='done' && it.status!=='held' && !it.sameNameOf;
     h+='<div class="irow'+(state.isel[it.id]?' sel':'')+'" data-id="'+it.id+'"><input type="checkbox" class="isel" data-isel="'+it.id+'" aria-label="'+esc(it.title)+' 선택"'+(state.isel[it.id]?' checked':'')+'>'+thumb(it)+'<div style="min-width:0">'+
       '<button class="ititle" type="button" data-open="'+it.id+'">'+esc(it.title)+'</button>'+
-      '<div class="imeta">'+(it.status==='done'||it.status==='waitai'?domChip(it.domain)+'<span>'+esc(it.type)+'</span>':'')+'<span class="fmt">'+esc(FMT[it.fmt]||'파일')+'</span>'+
+      '<div class="imeta">'+(it.status==='done'||it.status==='waitai'?domChip(it.domain)+'<span>'+esc(it.type)+'</span>':'')+'<span class="fmt">'+esc(FMT[it.fmt]||'파일')+'</span>'+langChip(it)+trBadge(it)+
       (it.source==='write'?'<span class="chip">직접 작성</span>':'')+
       (it.status==='done'? it.tags.slice(0,3).map(function(t){return '<span class="chip">'+esc(t)+'</span>';}).join(''):'')+'</div>'+
       (showTrack?trackHtml(it):'')+
@@ -454,7 +454,7 @@ function renderSearch(v){
       var it=r.it, sn={text:r.snippet,loc:r.loc};
       h+='<div class="res"><input type="checkbox" aria-label="요약에 포함" data-sel="'+it.id+'" '+(state.selected[it.id]?'checked':'')+'><div style="min-width:0">'+
         '<div class="rt"><button class="ititle" type="button" data-open="'+it.id+'">'+hl(it.title,r.terms)+'</button>'+(r.sem?'<span class="why">뜻이 비슷해서 찾음</span>':'')+'</div>'+
-        '<div class="imeta">'+domChip(it.domain)+'<span>'+esc(it.type)+'</span><span class="fmt">'+esc(FMT[it.fmt])+'</span><span class="when">'+fdate(it.saved)+' 저장</span></div>'+
+        '<div class="imeta">'+domChip(it.domain)+'<span>'+esc(it.type)+'</span><span class="fmt">'+esc(FMT[it.fmt])+'</span>'+langChip(it)+'<span class="when">'+fdate(it.saved)+' 저장</span></div>'+
         '<p class="snip"><span class="loc">'+esc(sn.loc)+'</span>'+hl(sn.text,r.terms)+'</p></div></div>';
     });
     h+='</div></section>';
@@ -537,9 +537,12 @@ function renderDrawer(){
      (isText(it)?'<button class="btn" type="button" id="dedit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>편집</button>':'')+
      '<button class="btn ghost" type="button" id="dclose" aria-label="닫기">✕</button></div>';
   if(it.status==='failed') h+='<div class="failbox" style="margin:0 20px 8px"><div><b>'+esc(it.error)+'</b><small>'+(it.attempts||1)+'번 시도함 · 원본은 그대로 보관돼 있어요</small></div><span class="acts2"><button class="btn sm" type="button" id="dretry">다시 시도</button><button class="btn sm" type="button" id="dreplace">파일 바꾸기</button></span></div>';
-  h+='<div class="dtabs" role="tablist">'+[['preview','미리보기'],['text','텍스트'],['info','정보 수정']].map(function(t){return '<button role="tab" type="button" data-dt="'+t[0]+'" aria-selected="'+(drawerTab===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>';
+  h+=translationBox(it);
+  h+='<div class="dtabs" role="tablist">'+drawerTabs(it).map(function(t){return '<button role="tab" type="button" data-dt="'+t[0]+'" aria-selected="'+(drawerTab===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>';
   h+='<div class="dbody">';
-  if(drawerTab==='preview'){
+  if(drawerTab==='tr' && !it.translation) drawerTab='preview';
+  if(drawerTab==='tr'){ h+=translationTab(it); }
+  else if(drawerTab==='preview'){
     h+='<div class="ai-label">AI 요약'+((it.overrides||{}).summaryShort?' · 직접 수정함':'')+'</div><p style="margin:-10px 0 0;line-height:1.7">'+esc(it.summaryLong||it.summaryShort||'아직 분석 중입니다.')+'</p>';
     h+=renderPreview(it);
     h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="dl">원본 내려받기</button>'+(it.nVersions?'<span class="note">이전 버전 '+it.nVersions+'개 보관 중</span>':'')+'</div>';
@@ -567,6 +570,7 @@ function renderDrawer(){
   var root=$('#drawer-root'); root.innerHTML=h; markTree();
   $('#scrim').onclick=closeDrawer; $('#dclose').onclick=closeDrawer; $('#dclose').focus();
   $$('[data-dt]',root).forEach(function(b){b.onclick=function(){drawerTab=b.dataset.dt;renderDrawer();};});
+  bindTranslation(it,root);
   $$('[data-rel]',root).forEach(function(b){b.onclick=function(){openDrawer(b.dataset.rel);};});
   if($('#dl')) $('#dl').onclick=function(){ openDownload([it]); };
   if($('#dedit')) $('#dedit').onclick=function(){ openEditor(it.id); };
@@ -791,7 +795,12 @@ function reload(){
         toast(nd+'개를 정리했습니다'+(nf?' · 실패 '+nf+'개':''), nf?'실패 보기':'최근 자료', function(){ state.inboxTab=nf?'fail':'all'; go('inbox'); render(); });
         if(moved.some(function(i){return i.status==='waitai';})) state.aiPaused=true;
       } else moved.forEach(function(it){ announce(prev[it.id],it); });
+      list.forEach(function(it){ var o=prev[it.id]; if(!o||o.translationStatus===it.translationStatus) return;
+        if(it.translationStatus==='done') toast('\''+it.title+'\' 한국어 번역을 마쳤어요','번역 보기',function(){ openDrawer(it.id); drawerTab='tr'; });
+        else if(it.translationStatus==='failed') toast('\''+it.title+'\' 번역을 마치지 못했어요: '+it.translationError);
+      });
     }
+    if(list.some(function(i){return ['queued','converting','indexing','analyzing'].indexOf(i.status)>=0 || ['queued','running','waiting'].indexOf(i.translationStatus)>=0;})) refreshOverview();
     firstLoad=false;
     if(state.route==='inbox'||state.route==='jobs') refreshIfInbox(); else updateCounts();
     if(state.route==='search' && state.q && changedSearchable) renderSearchKeep();
@@ -989,6 +998,90 @@ $('#gq').addEventListener('input',showGhist);
 $('#gq').addEventListener('blur',function(){ setTimeout(hideGhist,120); });
 $('#gq').addEventListener('keydown',function(e){ if(e.key==='Escape') hideGhist(); });
 $('#gform').addEventListener('submit',hideGhist);
+
+/* ---- 처리 대기 시간 ---- */
+function fmtSec(s){
+  s=Math.max(0,Math.round(s||0));
+  if(s<60) return s+'초';
+  if(s<3600){ var m=Math.floor(s/60), r=s%60; return m+'분'+(r&&m<10?' '+r+'초':''); }
+  var h=Math.floor(s/3600), mm=Math.round((s%3600)/60); return h+'시간'+(mm?' '+mm+'분':'');
+}
+function etaText(){
+  var e=overview&&overview.eta;
+  if(!e||!e.queue) return '곧 끝나요.';
+  return '남은 시간 약 '+fmtSec(e.seconds)+' (자료 하나에 약 '+fmtSec(e.perItem)+').';
+}
+var ovAt=0;
+function refreshOverview(){
+  if(Date.now()-ovAt<3000) return; ovAt=Date.now();
+  loadOverview().then(function(){ if(state.route==='inbox') refreshIfInbox(); });
+}
+
+/* ---- 외국어 자료 번역(원할 때만) ---- */
+var LANG={en:'영어',ja:'일본어',zh:'중국어',other:'외국어'};
+function isForeign(it){ return !!(it && it.lang && it.lang!=='ko' && LANG[it.lang]); }
+function langChip(it){ return isForeign(it)?'<span class="chip" title="'+LANG[it.lang]+'로 된 자료">'+LANG[it.lang]+'</span>':''; }
+function trBadge(it){
+  var st=it.translationStatus, pr=it.translationProgress||[];
+  if(st==='queued') return '<span class="badge b-run">번역 대기</span>';
+  if(st==='running') return '<span class="badge b-run">번역 중 '+(pr[0]||0)+'/'+(pr[1]||'?')+'</span>';
+  if(st==='waiting') return '<span class="badge b-warn">번역 잠시 멈춤</span>';
+  if(st==='done') return '<span class="chip">번역됨</span>';
+  return '';
+}
+function drawerTabs(it){
+  var t=[['preview','미리보기'],['text','텍스트']];
+  if(it.translation) t.push(['tr','번역']);
+  t.push(['info','정보 수정']);
+  return t;
+}
+function translationTab(it){
+  return '<div class="note">'+(LANG[it.lang]||'외국어')+' 원문을 Claude('+esc(it.translationModel||'')+')가 한국어로 옮겼어요'+(it.translatedAt?' · '+fdate(it.translatedAt):'')+'. 원문은 ‘미리보기’에 그대로 있어요.</div>'+
+    '<div class="paper mdv trtext">'+mdToHtml(it.translation)+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="trcopy">번역 복사</button><button class="btn sm ghost" type="button" id="trdel">번역본 지우기</button></div>';
+}
+function translationBox(it){
+  var st=it.translationStatus, pr=it.translationProgress||[0,0], pct=pr[1]?Math.round(pr[0]/pr[1]*100):0;
+  if(st==='queued'||st==='running'||st==='waiting'){
+    return '<div class="trbox" aria-live="polite"><div class="row"><b>'+(st==='queued'?'번역 대기 중':st==='waiting'?'AI 한도로 번역을 잠시 멈췄어요':'한국어로 번역 중 '+pr[0]+'/'+pr[1]+' 조각')+'</b>'+
+      '<button class="btn sm ghost" type="button" id="trcancel" style="margin-left:auto"'+(st==='running'?' disabled title="지금 조각이 끝난 뒤 취소할 수 있어요"':'')+'>취소</button></div>'+
+      '<div class="meter" aria-hidden="true"><i style="width:'+pct+'%"></i></div><span class="sub" id="treta">남은 시간을 계산하는 중…</span></div>';
+  }
+  if(st==='failed') return '<div class="trbox"><div class="row"><b>번역을 마치지 못했어요</b><span class="sub">'+esc(it.translationError||'')+'</span><button class="btn sm" type="button" id="trgo" style="margin-left:auto">다시 번역</button></div></div>';
+  if(st==='done' && drawerTab!=='tr') return '<div class="trbox"><div class="row"><b>한국어 번역본이 있어요</b><span class="sub">원문은 그대로 두고 따로 보관해요. 번역본으로도 한국어 검색이 돼요.</span><button class="btn sm" type="button" data-dt="tr" style="margin-left:auto">번역 보기</button></div></div>';
+  if(isForeign(it) && !st && (it.status==='done'||it.status==='waitai'))
+    return '<div class="trbox" id="trbox"><div class="row"><b>이 자료는 '+LANG[it.lang]+'로 되어 있어요</b><span class="sub">원하면 Claude로 한국어 번역본을 만들어 함께 보관해요. 원문은 그대로예요.</span><button class="btn sm primary" type="button" id="trgo" style="margin-left:auto">한국어로 번역</button></div></div>';
+  return '';
+}
+function bindTranslation(it,root){
+  var go=$('#trgo',root);
+  if(go) go.onclick=function(){
+    go.disabled=true; go.textContent='예상 시간 계산 중…';
+    api('GET','/api/items/'+it.id+'/translation/estimate').then(function(e){
+      var box=$('#trbox',root)||go.closest('.trbox');
+      var wait=e.queueAhead?' · 앞에 대기 '+e.queueAhead+'개(약 '+fmtSec(e.waitSeconds)+')':'';
+      box.innerHTML='<div class="row"><b>약 '+e.chars.toLocaleString('ko-KR')+'자 · '+e.chunks+'조각으로 나눠 번역해요</b></div>'+
+        '<span class="sub">예상 시간: 번역 약 '+fmtSec(e.seconds)+wait+' → 다 되면 알려 드려요. 그동안 다른 일을 해도 돼요.</span>'+
+        (e.needsConfirm?'<span class="sub" style="color:var(--warn)">긴 자료라 Claude 구독 사용량을 꽤 써요. 한도에 걸리면 멈췄다가 이어서 번역해요.</span>':'')+
+        '<div class="row"><button class="btn sm primary" type="button" id="trstart">번역 시작</button><button class="btn sm ghost" type="button" id="trno">취소</button></div>';
+      $('#trno',box).onclick=function(){ renderDrawer(); };
+      $('#trstart',box).onclick=function(){ this.disabled=true; api('POST','/api/items/'+it.id+'/translate').then(function(){ toast('번역을 시작했어요. 다 되면 알려 드릴게요.'); return reload(); }); };
+    },function(){ go.disabled=false; go.textContent='한국어로 번역'; });
+  };
+  var cancel=$('#trcancel',root);
+  if(cancel) cancel.onclick=function(){ api('DELETE','/api/items/'+it.id+'/translation').then(function(){ toast('번역을 취소했어요.'); return reload(); }); };
+  var del=$('#trdel',root);
+  if(del) del.onclick=function(){ api('DELETE','/api/items/'+it.id+'/translation').then(function(){ drawerTab='preview'; toast('번역본을 지웠어요. 원문은 그대로예요.'); return reload(); }); };
+  var copy=$('#trcopy',root);
+  if(copy) copy.onclick=function(){ try{ navigator.clipboard.writeText(it.translation).then(function(){ toast('번역을 복사했어요.'); }); }catch(e){ toast('복사하지 못했어요.'); } };
+  $$('.trbox [data-dt]',root).forEach(function(b){ b.onclick=function(){ drawerTab='tr'; renderDrawer(); }; });
+  var eta=$('#treta',root);
+  if(eta) api('GET','/api/items/'+it.id+'/translation/estimate').then(function(e){
+    var el=$('#treta'); if(!el) return;
+    if(it.translationStatus==='waiting') el.textContent='한도가 풀리면 남은 '+((e.progress||[])[1]-(e.progress||[])[0])+'조각을 이어서 번역해요 · 약 '+fmtSec(e.remainingSeconds)+' 뒤 끝날 예정';
+    else el.textContent='남은 시간 약 '+fmtSec(e.remainingSeconds)+(e.queueAhead?' · 앞에 대기 '+e.queueAhead+'개':'');
+  });
+}
 
 /* ================= 진행 상황 (FR-ADM-02) ================= */
 var overview=null;

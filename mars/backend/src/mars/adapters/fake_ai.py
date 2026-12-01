@@ -34,6 +34,8 @@ class FakeAi:
     def __init__(self) -> None:
         self.limit_once = False    # 테스트: 다음 호출에서 한도 오류를 흉내
         self.calls = 0
+        self.translate_calls = 0
+        self.translate_limit_after: int | None = None   # 테스트: 이 횟수 뒤 번역 호출에서 한도
 
     def analyze(self, title: str, text: str, images: list[bytes], model: str) -> Analysis:
         self.calls += 1
@@ -65,6 +67,13 @@ class FakeAi:
             first = text.strip().split("\n")[0][:160] if text.strip() else title
             lines.append(f"- {title}: {first} [{i}]")
         return "\n".join(lines)
+
+    def translate(self, text: str, source_lang: str, model: str) -> str:
+        self.translate_calls += 1
+        if self.translate_limit_after is not None and self.translate_calls > self.translate_limit_after:
+            self.translate_limit_after = None
+            raise AiLimitReached(None)
+        return "(번역본) " + text
 
     def probe(self) -> bool:
         return True

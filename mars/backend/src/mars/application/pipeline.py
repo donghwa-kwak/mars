@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import time
 
-from mars.domain.model import STEP_ANALYZE, STEP_CONVERT, STEP_INDEX, Item, Status, apply_analysis
+from mars.domain.language import lang_of
+from mars.domain.model import STEP_ANALYZE, STEP_CONVERT, STEP_INDEX, STEP_TRANSLATE, Item, Status, apply_analysis
 from mars.domain import policies as P
 
 from .context import Ports
@@ -22,12 +23,13 @@ FAIL_MESSAGES = {
 
 
 def make_chunks(item: Item, tokenize) -> list[Chunk]:
-    """제목·요약·태그를 담은 0번 조각 + 본문을 600자 안팎으로 나눈 조각."""
+    """제목·요약·태그를 담은 0번 조각 + 본문(과 한국어 번역본)을 600자 안팎으로 나눈 조각."""
     head = " ".join(x for x in [item.title, item.doc_type if item.doc_type != "기타" else "", " ".join(item.tags),
                                 item.summary_long] if x)
     texts = [head]
     buf = ""
-    for page in item.pages:
+    translated = [[p.strip() for p in item.translation.split("\n\n") if p.strip()]] if item.translation else []
+    for page in list(item.pages) + translated:
         for para in page:
             if para == "TABLE":
                 continue
@@ -40,11 +42,23 @@ def make_chunks(item: Item, tokenize) -> list[Chunk]:
     return [Chunk(item.id, i, t, tokenize(t)) for i, t in enumerate(texts) if t.strip()]
 
 
+def reindex(p: Ports, it: Item) -> None:
+    chunks = make_chunks(it, p.tokenizer.nouns)
+    vectors = p.embedder.embed([c.text for c in chunks]) if chunks else []
+    for c, v in zip(chunks, vectors):
+        c.vector = v
+    p.index.replace(it.id, chunks)
+
+
 class ProcessJob:
     def __init__(self, ports: Ports):
         self.p = ports
 
     def execute(self, job: Job) -> None:
+        if job.from_step == STEP_TRANSLATE:
+            from .translate import TranslateJob
+            TranslateJob(self.p).execute(job)
+            return
         it = self.p.items.get(job.item_id)
         if not it or it.deleted or it.same_name_of or it.status == Status.HELD:
             self.p.jobs.done(job)
@@ -70,6 +84,9 @@ class ProcessJob:
                 it.fail(stage, "temporary", f"처리 중 오류가 났습니다: {type(e).__name__}")
                 self.p.items.save(it)
             self.p.jobs.done(job)
+        # 같은 자료의 작업은 하나로 합쳐지므로, 기다리던 번역 요청은 정리가 끝난 뒤 다시 넣는다
+        if it.status == Status.DONE and it.translation_status in ("queued", "waiting", "running"):
+            self.p.jobs.push(it.id, STEP_TRANSLATE)
         self.p.changed(it.id)
 
     # ---- 단계 ----
@@ -90,16 +107,14 @@ class ProcessJob:
 
     def _index(self, it: Item) -> None:
         it.start(STEP_INDEX)
+        it.lang = lang_of(P.body_of(it))
         self.p.items.save(it)
         self.p.changed(it.id)
         self._reindex(it)
 
     def _reindex(self, it: Item) -> None:
-        chunks = make_chunks(it, self.p.tokenizer.nouns)
-        vectors = self.p.embedder.embed([c.text for c in chunks]) if chunks else []
-        for c, v in zip(chunks, vectors):
-            c.vector = v
-        self.p.index.replace(it.id, chunks)
+        reindex(self.p, it)
+
 
     def _analyze(self, it: Item, images: list[bytes], job: Job) -> None:
         if it.ai_excluded:

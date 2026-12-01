@@ -66,7 +66,10 @@ def _passes(it: Item, pq: ParsedQuery, f: Filters, now: int) -> bool:
 def best_snippet(it: Item, terms: list[str]) -> tuple[str, str]:
     best, best_score, best_page = None, -1.0, 0
     low_terms = [t.lower() for t in terms]
-    for pi, page in enumerate(it.pages):
+    pages = list(it.pages)
+    if it.translation:   # 번역본에서 맞으면 번역 문단을 보여 준다
+        pages.append([p.strip() for p in it.translation.split("\n\n") if p.strip()])
+    for pi, page in enumerate(pages):
         for j, para in enumerate(page):
             if para == "TABLE":
                 continue
@@ -79,6 +82,8 @@ def best_snippet(it: Item, terms: list[str]) -> tuple[str, str]:
         start = max(0, pos - 60)
         text = ("…" if start else "") + text[start:start + 200] + "…"
     w = LOC_WORD.get(it.fmt, "쪽")
+    if it.translation and best_page == len(pages) - 1 and best_page >= len(it.pages):
+        return text, "번역본"
     loc = f"{best_page + 1}{w}" if w in ("쪽", "슬라이드") else (f"시트 {best_page + 1}" if w == "시트" else w)
     return text, loc
 
@@ -124,7 +129,8 @@ class SearchItems:
         out = []
         for item_id, sc in sorted(scores.items(), key=lambda kv: (-kv[1], -items[kv[0]].saved_at)):
             it = items[item_id]
-            hay = (it.title + " " + " ".join(it.tags) + " " + it.summary_long + " " + P.body_of(it)).lower()
+            hay = (it.title + " " + " ".join(it.tags) + " " + it.summary_long + " " + P.body_of(it) + " "
+                   + it.translation).lower()
             covered = sum(1 for g in pq.groups if any(t.lower() in hay for t in g))
             if covered < need and item_id not in semantic:
                 continue

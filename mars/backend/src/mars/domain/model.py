@@ -21,6 +21,7 @@ RUNNING = (Status.QUEUED, Status.CONVERTING, Status.INDEXING, Status.ANALYZING)
 
 # 단계 번호: 0=파일 읽기부터, 1=검색 준비부터, 2=AI 분석부터
 STEP_CONVERT, STEP_INDEX, STEP_ANALYZE = 0, 1, 2
+STEP_TRANSLATE = 9   # 번역 작업(정리 흐름과 따로, 원할 때만)
 
 DOMAINS: dict[str, str] = {"life": "생활", "work": "회사", "school": "학교", "etc": "스크랩"}
 
@@ -92,6 +93,14 @@ class Item:
     superseded_by: str | None = None   # 새 버전으로 묶여 목록에서 숨는 이전본
     deleted_at: int | None = None
     model: str = ""                    # 분석한 AI 모델
+    lang: str | None = None            # 본문 언어(ko·en·ja·zh·other, ""=글자 없음, None=아직 모름)
+    translation: str = ""              # 한국어 번역본(원문은 그대로 둔다)
+    translation_status: str = ""       # "" · queued · running · waiting(AI 한도) · done · failed
+    translation_progress: list[int] = field(default_factory=list)   # [끝난 조각, 전체 조각]
+    translation_parts: list[str] = field(default_factory=list)      # 이어서 번역하기 위한 끝난 조각들
+    translation_error: str = ""
+    translation_model: str = ""
+    translated_at: int | None = None
 
     # ---- 읽기 ----
     @property

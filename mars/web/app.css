@@ -392,6 +392,13 @@ ol.recs-grid{list-style:none;margin:0;padding:0}
 [hidden]{display:none!important}
 .muted{color:var(--muted)}
 
+/* 번역 */
+.trbox{margin:0 20px 8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,transparent);display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.trbox .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trbox .sub{color:var(--muted);font-size:12.5px}
+.trbox .meter{height:6px}
+.trtext{line-height:1.75}
+
 /* 최근 검색 기록 */
 .gsearch{position:relative}
 .ghist{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:45;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px}

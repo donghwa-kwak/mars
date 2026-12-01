@@ -33,6 +33,9 @@ class WorkerAi:
     def answer(self, question: str, sources: list[tuple[str, str]], model: str) -> str:
         return self._post("/ai/answer", {"question": question, "sources": sources, "model": model})["text"]
 
+    def translate(self, text: str, source_lang: str, model: str) -> str:
+        raise AiUnavailable("번역은 worker가 작업 큐에서 합니다")
+
     def probe(self) -> bool:
         try:
             return bool(self._post("/ai/probe", {})["ok"])
