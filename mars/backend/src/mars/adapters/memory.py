@@ -138,6 +138,9 @@ class MemoryIndex:
         return list(self._c.get(item_id, []))
 
     def item_vector(self, item_id: str) -> list[float] | None:
+        head = [c.vector for c in self._c.get(item_id, []) if c.ord == 0 and c.vector]
+        if head:                       # 자료를 대표하는 벡터: 제목·태그·요약 조각
+            return list(head[0])
         vs = [c.vector for c in self._c.get(item_id, []) if c.vector]
         if not vs:
             return None

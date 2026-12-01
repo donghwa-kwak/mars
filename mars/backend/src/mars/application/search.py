@@ -16,6 +16,10 @@ from .ports import AiCall, AiLimitReached, AiUnavailable
 RRF_K = 60
 SEMANTIC_MIN = 0.5           # 의미 검색만으로 찾을 때의 최소 유사도(bge-m3 기준)
 MIN_SIM = 0.2                # 연관 자료로 보여 줄 최소 유사도(연관도 45%)
+# 의미 유사도 기준(bge-m3, 자료의 ‘제목·태그·요약’ 조각끼리). 실제 자료 39개로 맞춤(2026-12-01):
+# 같은 주제 짝은 중앙 0.65·최소 0.51, 관계없는 짝은 중앙 0.38
+VEC_FLOOR = 0.40             # 이보다 낮으면 뜻이 비슷하지 않다고 본다
+VEC_STRONG = 0.55            # 겹치는 단어가 없어도 이 정도면 ‘뜻이 비슷함’으로 추천
 SINGLETON_WEIGHT = 0.3       # 한 자료에만 있는 단어의 무게(유사도에 보탬은 없고 긴 문서를 묽게 하므로 낮춘다)
 DAY = 86_400_000
 LOC_WORD = {"pdf": "쪽", "docx": "쪽", "hwp": "쪽", "pptx": "슬라이드", "xlsx": "시트", "csv": "시트", "jpg": "이미지",
@@ -117,8 +121,11 @@ class SearchItems:
         # 3) 의미 검색(임베딩)
         semantic: set[str] = set()
         if getattr(self.p.embedder, "meaningful", False):
-            vec = self.p.embedder.embed([q])[0]
-            hits = [h for h in self.p.index.semantic(vec, 100) if h.score >= SEMANTIC_MIN]
+            try:
+                vec = self.p.embedder.embed([q])[0]
+                hits = [h for h in self.p.index.semantic(vec, 100) if h.score >= SEMANTIC_MIN]
+            except Exception:      # 의미 모델이 잠시 없어도 키워드 검색은 계속
+                hits = []
             for rank, item_id in enumerate(self._rank_items(hits)):
                 if item_id in items:
                     scores[item_id] = scores.get(item_id, 0) + 1 / (RRF_K + rank)
@@ -152,6 +159,10 @@ class SearchItems:
 
 
 # ---------------- 연관성이 높은 자료 ----------------
+EN_STOP = set("the a an to of and or in on at by for from with as is are was were be been being this that these those it "
+              "its into than then their our your we you they he she his her not no can will may must only also more most "
+              "other such per via which who whom what when where how all any each both after before over under between "
+              "about above below up down out off again further once here there".split())
 FORM_WORDS = {"기사", "리스트", "목록", "보고서", "회의록", "계약서", "영수증", "청구서", "확인서", "안내문", "정리", "메모",
               "자료", "파일", "사진", "캡처", "글자", "이미지", "AI", "기준일", "항목별", "만들기", "신청", "방법", "소개", "조사",
               "설명", "요약", "게재일", "일시", "참석", "내용", "결과", "기간", "대상", "금액", "합계"}
@@ -168,6 +179,7 @@ class Rec:
     from_opened: bool
     line: str
     in_results: bool = False
+    semantic: bool = False      # 겹치는 단어보다 뜻(의미 모델)으로 이어진 자료
 
 
 class _Corpus:
@@ -195,13 +207,21 @@ class _Corpus:
             in_title.update(tt)
         self.df, self.type_tf, self.in_title, self.n = df, type_tf, in_title, max(1, len(items))
         # 너무 흔한 단어의 기준: 자료가 적으면 60%, 많으면 10% 넘게 나오는 단어
-        self.max_df = max(2.0, min(self.n * 0.6, max(6.0, self.n * 0.1)))
+        self.max_df = self.common_limit(self.n)
         self._vec: dict[str, dict[str, float]] = {}
 
     @staticmethod
+    def common_limit(n: int) -> float:
+        """이보다 많은 자료에 나오는 단어는 ‘너무 흔함’. 자료가 적으면 60%, 많으면 25%(최소 6개).
+        (10%로 하면 보안 강의 묶음의 ‘보안·인증’처럼 주제어가 빠져 같은 강의끼리 놓쳤다.)"""
+        return max(2.0, min(n * 0.6, max(6.0, n * 0.25)))
+
+    @staticmethod
     def _usable_words(words: list[str]) -> list[str]:
+        # 영어 기능어(the·to·on…)와 소문자 두 글자 말은 빼고, DB·AP 같은 대문자 약어는 남긴다
         return [w for w in words if len(w) >= 2 and w not in FORM_WORDS and not DATE_UNIT.match(w)
-                and not re.fullmatch(r"[\d,.%]+", w)]
+                and not re.fullmatch(r"[\d,.%]+", w) and w.lower() not in EN_STOP
+                and not (w.isascii() and w.islower() and len(w) < 3)]
 
     def usable(self, w: str, it: Item) -> bool:
         n = self.df.get(w, 0)
@@ -227,10 +247,33 @@ class _Corpus:
         return v
 
 
+def _concepts(words) -> list[list[str]]:
+    """서로 포함되는 말(수강신청·수강·신청, 한강로·한강)을 한 개념으로 묶는다. 긴 말이 대표."""
+    groups: list[list[str]] = []
+    for w in sorted(words, key=len, reverse=True):
+        for g in groups:
+            if any(w in x or x in w for x in g):
+                g.append(w)
+                break
+        else:
+            groups.append([w])
+    return groups
+
+
 def _cos(a: dict[str, float], b: dict[str, float]) -> float:
+    """코사인 유사도. 형태소 분석기가 복합어와 그 부분을 함께 내므로 한 개념은 한 번만 센다
+    (‘수강신청’ 한 단어가 수강신청·수강·신청 세 번으로 세어져 관계없는 자료가 이어졌다)."""
     if len(a) > len(b):
         a, b = b, a
-    return sum(x * b[w] for w, x in a.items() if w in b)
+    shared = [w for w in a if w in b]
+    return sum(max(a[w] * b[w] for w in g) for g in _concepts(shared))
+
+
+def _evidence(cv: dict[str, float], av: dict[str, float], n: int = 3) -> list[str]:
+    """근거 단어: 겹치는 개념을 기여가 큰 순서로, 개념마다 대표 말 하나."""
+    groups = _concepts([w for w in cv if w in av])
+    ranked = sorted(groups, key=lambda g: -max(cv[w] * av[w] for w in g))
+    return [max(g, key=lambda w: (cv[w] * av[w], len(w))) for g in ranked[:n]]
 
 
 def _vcos(a: list[float] | None, b: list[float] | None) -> float:
@@ -278,22 +321,29 @@ class Recommend:
                 continue
             cv = corpus.vec(c)
             sim = _cos(cv, intent)
+            best_v = 0.0
             if meaningful:
                 v = self.p.index.item_vector(c.id)
                 best_v = max((_vcos(v, av) for av in anchor_vecs.values()), default=0)
-                sim = 0.6 * sim + 0.4 * max(0.0, (best_v - 0.45) / 0.55)
-            if sim < MIN_SIM:
+                sim = 0.6 * sim + 0.4 * max(0.0, (best_v - VEC_FLOOR) / (1 - VEC_FLOOR))
+            strong_meaning = meaningful and best_v >= VEC_STRONG
+            if sim < MIN_SIM and not strong_meaning:
                 continue
             best = max(((_cos(cv, corpus.vec(a[0])), a) for a in anchors), key=lambda x: x[0])
             anchor = best[1]
             av = corpus.vec(anchor[0])
-            words = sorted((w for w in cv if w in av), key=lambda w: -cv[w] * av[w])[:3]
-            if len(words) < 2:   # 근거 단어가 2개 이상일 때만
+            words = _evidence(cv, av)
+            # 근거: 서로 다른 개념 2개 이상이 겹치거나, 의미 모델이 뜻이 아주 비슷하다고 볼 때
+            # (언어가 다르거나 같은 뜻을 다른 말로 쓴 자료: 영어 회의록 ↔ 한국어 회의록, 장학금 ↔ 졸업요건)
+            semantic = len(words) < 2 or sim < MIN_SIM
+            if semantic and not strong_meaning:
                 continue
-            out.append((sim, c, anchor, words))
+            if semantic:   # 뜻으로만 이어진 자료의 점수: 기준(VEC_STRONG)이면 연관도 45%, 완전히 같으면 71%
+                sim = max(sim, MIN_SIM + 0.3 * (best_v - VEC_STRONG) / (1 - VEC_STRONG))
+            out.append((sim, c, anchor, words, semantic))
         out.sort(key=lambda x: -x[0])
         recs = []
-        for sim, c, anchor, words in out[:limit]:
+        for sim, c, anchor, words, semantic in out[:limit]:
             body = P.body_of(c)
             line = ""
             for para in re.split(r"\n+", body):
@@ -303,7 +353,7 @@ class Recommend:
             if len(line) > 70:
                 line = line[:68] + "…"
             recs.append(Rec(c, min(99, round(math.sqrt(sim) * 100)), words, any(w in c.title for w in words),
-                            anchor[0], anchor[2], line, c.id in in_results))
+                            anchor[0], anchor[2], line, c.id in in_results, semantic))
         return recs
 
 
@@ -324,7 +374,8 @@ class RelatedOf:
                     out.append((x, "같은 문서의 다른 버전"))
         for r in Recommend(self.p).execute(f"item:{item_id}", [], [item_id], limit=5,
                                            exclude={x.id for x, _ in out}):
-            out.append((r.item, "비슷한 내용: " + ", ".join(r.words)))
+            out.append((r.item, ("뜻이 비슷한 내용" + (" · " + ", ".join(r.words) if r.words else "")) if r.semantic
+                             else "비슷한 내용: " + ", ".join(r.words)))
         return out[:5]
 
 

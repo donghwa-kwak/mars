@@ -403,13 +403,13 @@ function renderRecs(q,R){
   if(!R || !R.length) return '';
   var anyOpened=R.some(function(r){return r.fromOpened;});
   var h='<section class="card recs" aria-label="연관성이 높은 자료"><div class="recs-head"><b>연관성이 높은 자료 '+R.length+'개</b><span class="ai-label">내용 분석</span>'+
-    '<span class="sub">'+(anyOpened?'방금 열어본 자료':'검색한 자료')+'와 제목·본문 내용이 비슷한 순서대로 보여줘요. 제목·본문에 함께 나오는 핵심 단어로 유사도를 재요.</span></div><ol class="recs-grid">';
+    '<span class="sub">'+(anyOpened?'방금 열어본 자료':'검색한 자료')+'와 제목·본문 내용이 비슷한 순서대로 보여줘요. 제목·본문에 함께 나오는 핵심 단어와 내용의 뜻으로 유사도를 재요.</span></div><ol class="recs-grid">';
   R.forEach(function(r,i){
     h+='<li class="rec"><div class="rec-top"><span class="rank" aria-label="'+(i+1)+'위">'+(i+1)+'</span>'+domChip(r.item.domain)+'<span class="when">'+esc(r.item.type)+'</span>'+
       (r.inResults?'<span class="when">검색 결과에도 있음</span>':'')+'<span class="lv '+(r.pct>=55?'h':'m')+'">연관도 '+r.pct+'%</span></div>'+
       '<div class="meter sm" aria-hidden="true"><i style="width:'+r.pct+'%"></i></div>'+
       '<button class="ititle" type="button" data-open="'+r.item.id+'">'+hl(r.item.title,r.words)+'</button>'+
-      '<p class="rec-why">\''+esc(r.anchorTitle)+'\'와(과) '+(r.inTitle?'제목·본문':'본문')+'에서 '+r.words.map(function(w){return '\''+esc(w)+'\'';}).join(', ')+' 내용이 비슷해요</p>'+
+      '<p class="rec-why">\''+esc(r.anchorTitle)+'\'와(과) '+whyText(r)+'</p>'+
       (r.line?'<p class="rec-line">'+hl(r.line,r.words)+'</p>':'')+
       '<div class="rec-act"><button class="btn sm" type="button" data-open="'+r.item.id+'">열기</button><button class="btn sm ghost" type="button" data-norel="'+r.item.id+'">관련 없음</button></div></li>';
   });
@@ -1081,6 +1081,13 @@ function bindTranslation(it,root){
     if(it.translationStatus==='waiting') el.textContent='한도가 풀리면 남은 '+((e.progress||[])[1]-(e.progress||[])[0])+'조각을 이어서 번역해요 · 약 '+fmtSec(e.remainingSeconds)+' 뒤 끝날 예정';
     else el.textContent='남은 시간 약 '+fmtSec(e.remainingSeconds)+(e.queueAhead?' · 앞에 대기 '+e.queueAhead+'개':'');
   });
+}
+
+/* 연관 자료의 근거 문장: 겹치는 핵심 단어, 또는 언어·표현이 달라도 뜻이 비슷함(의미 검색) */
+function whyText(r){
+  var ws=r.words.map(function(w){return '\''+esc(w)+'\'';}).join(', ');
+  if(r.semantic) return '내용의 뜻이 비슷해요'+(ws?' (겹치는 말 '+ws+')':' (언어나 표현이 달라도 의미로 비교)');
+  return (r.inTitle?'제목·본문':'본문')+'에서 '+ws+' 내용이 비슷해요';
 }
 
 /* ================= 진행 상황 (FR-ADM-02) ================= */

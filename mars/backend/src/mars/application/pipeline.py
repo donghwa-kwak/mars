@@ -1,10 +1,11 @@
 """정리 흐름: 파일 읽기 → 검색 준비 → AI 분석 → 완료. worker가 작업 큐에서 꺼내 실행한다."""
 from __future__ import annotations
 
+import logging
 import time
 
 from mars.domain.language import lang_of
-from mars.domain.model import STEP_ANALYZE, STEP_CONVERT, STEP_INDEX, STEP_TRANSLATE, Item, Status, apply_analysis
+from mars.domain.model import STEP_ANALYZE, STEP_CONVERT, STEP_INDEX, STEP_REINDEX, STEP_TRANSLATE, Item, Status, apply_analysis
 from mars.domain import policies as P
 
 from .context import Ports
@@ -12,6 +13,7 @@ from .ingest import Invalid, NotFound
 from .ports import AiCall, AiLimitReached, AiUnavailable, Chunk, ConversionError, Job, Representation
 
 CHUNK_CHARS = 600
+log = logging.getLogger("mars.pipeline")
 RETRY_TEMP_MS = 60_000
 DEFAULT_LIMIT_WAIT_MS = 30 * 60_000
 
@@ -44,7 +46,12 @@ def make_chunks(item: Item, tokenize) -> list[Chunk]:
 
 def reindex(p: Ports, it: Item) -> None:
     chunks = make_chunks(it, p.tokenizer.nouns)
-    vectors = p.embedder.embed([c.text for c in chunks]) if chunks else []
+    try:
+        vectors = p.embedder.embed([c.text for c in chunks]) if chunks else []
+    except Exception:
+        # 의미 모델(embedder)이 아직 준비되지 않았거나 꺼져 있어도 키워드 검색은 되게 한다
+        log.warning("임베딩을 만들지 못해 키워드 색인만 만듭니다: %s", it.id)
+        vectors = [None] * len(chunks)
     for c, v in zip(chunks, vectors):
         c.vector = v
     p.index.replace(it.id, chunks)
@@ -55,6 +62,12 @@ class ProcessJob:
         self.p = ports
 
     def execute(self, job: Job) -> None:
+        if job.from_step == STEP_REINDEX:
+            it = self.p.items.get(job.item_id)
+            if it and not it.deleted and it.status in (Status.DONE, Status.WAITAI):
+                reindex(self.p, it)
+            self.p.jobs.done(job)
+            return
         if job.from_step == STEP_TRANSLATE:
             from .translate import TranslateJob
             TranslateJob(self.p).execute(job)

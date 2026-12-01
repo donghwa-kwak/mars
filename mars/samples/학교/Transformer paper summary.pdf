@@ -1,0 +1,32 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 655 >>
+stream
+BT /F1 11 Tf 56 790 Td 14 TL (Attention Is All You Need - reading summary) Tj T* (Vaswani et al., NeurIPS 2017) Tj T* () Tj T* (The Transformer replaces recurrence with self-attention.) Tj T* (Multi-head attention lets the model attend to different positions.) Tj T* (Positional encoding adds order information to token embeddings.) Tj T* (Results: 28.4 BLEU on WMT 2014 English-to-German translation.) Tj T* (Training took 3.5 days on 8 P100 GPUs.) Tj T* () Tj T* (Questions for the seminar on 2026-12-08:) Tj T* (1. Why is scaled dot-product attention divided by sqrt\(d_k\)?) Tj T* (2. How does the decoder prevent attending to future tokens?) Tj T* ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1017
+%%EOF

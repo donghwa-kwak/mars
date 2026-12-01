@@ -59,9 +59,10 @@ services:
       retries: 20
 
   embedder:
-    image: ghcr.io/huggingface/text-embeddings-inference:${TEI_TAG:-cpu-1.8}
+    image: ghcr.io/huggingface/text-embeddings-inference:${TEI_TAG:-cpu-1.9}
     restart: unless-stopped
-    command: ["--model-id", "BAAI/bge-m3", "--max-client-batch-size", "32", "--auto-truncate"]
+    # CPU에서 큰 묶음으로 예열하면 메모리가 넘쳐 꺼진다(종료 코드 137) → 묶음을 줄인다
+    command: ["--model-id", "BAAI/bge-m3", "--max-batch-tokens", "4096", "--max-client-batch-size", "8", "--auto-truncate"]
     volumes:
       - ${DATA_DIR:-C:/mars/data}/models:/data
     profiles: ["semantic"]

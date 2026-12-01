@@ -182,7 +182,7 @@ def create_app(p: Ports) -> FastAPI:
         recs = Recommend(p).execute(b.get("q", ""), b.get("resultIds", []), b.get("opened", []), b.get("scores"))
         return [{"id": r.item.id, "pct": r.pct, "words": r.words, "inTitle": r.in_title, "anchorId": r.anchor.id,
                  "anchorTitle": r.anchor.title, "fromOpened": r.from_opened, "line": r.line,
-                 "inResults": r.in_results} for r in recs]
+                 "inResults": r.in_results, "semantic": r.semantic} for r in recs]
 
     @app.post("/api/recommend/dismiss")
     def dismiss(b: dict = Body(default={})):

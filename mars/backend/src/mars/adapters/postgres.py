@@ -80,7 +80,8 @@ class Database:
                     c.execute("INSERT INTO meta VALUES('vector_dim', %s) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                               (str(dim),))
                     if row is not None:
-                        c.execute("""INSERT INTO jobs(item_id, from_step) SELECT id, 1 FROM items
+                        # 8 = 색인만 다시 만들기(AI 재분석 없음)
+                        c.execute("""INSERT INTO jobs(item_id, from_step) SELECT id, 8 FROM items
                                      WHERE deleted_at IS NULL AND status IN ('done','waitai')""")
             finally:
                 c.execute("SELECT pg_advisory_unlock(4242)")
@@ -188,9 +189,14 @@ class PgIndex:
         return [Chunk(item_id, r[0], r[1], r[2].split()) for r in rows]
 
     def item_vector(self, item_id: str) -> list[float] | None:
+        """자료를 대표하는 벡터: 제목·태그·AI 요약을 담은 0번 조각(없으면 조각 평균).
+        긴 문서의 모든 조각을 평균하면 ‘일반적인 문서’ 방향으로 쏠려 관계없는 긴 문서끼리 0.7 넘게 비슷해졌다."""
         with self.db.pool.connection() as c:
-            r = c.execute("SELECT avg(embedding) FROM chunks WHERE item_id=%s AND embedding IS NOT NULL",
+            r = c.execute("SELECT embedding FROM chunks WHERE item_id=%s AND ord=0 AND embedding IS NOT NULL",
                           (item_id,)).fetchone()
+            if not r:
+                r = c.execute("SELECT avg(embedding) FROM chunks WHERE item_id=%s AND embedding IS NOT NULL",
+                              (item_id,)).fetchone()
         if not r or r[0] is None:
             return None
         v = r[0]

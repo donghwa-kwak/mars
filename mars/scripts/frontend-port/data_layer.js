@@ -321,3 +321,10 @@ function bindTranslation(it,root){
     else el.textContent='남은 시간 약 '+fmtSec(e.remainingSeconds)+(e.queueAhead?' · 앞에 대기 '+e.queueAhead+'개':'');
   });
 }
+
+/* 연관 자료의 근거 문장: 겹치는 핵심 단어, 또는 언어·표현이 달라도 뜻이 비슷함(의미 검색) */
+function whyText(r){
+  var ws=r.words.map(function(w){return '\''+esc(w)+'\'';}).join(', ');
+  if(r.semantic) return '내용의 뜻이 비슷해요'+(ws?' (겹치는 말 '+ws+')':' (언어나 표현이 달라도 의미로 비교)');
+  return (r.inTitle?'제목·본문':'본문')+'에서 '+ws+' 내용이 비슷해요';
+}

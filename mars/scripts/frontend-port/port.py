@@ -157,7 +157,8 @@ recs = rep(recs, "function renderRecs(q,res){\n  var R=recommend(q,res); if(!R.l
 recs = rep(recs, '<span class="ai-label">AI 분석 · 예시</span>', '<span class="ai-label">내용 분석</span>')
 recs = rep(recs, "'<p class=\"rec-why\">\\''+esc(r.anchor.title)+'\\'", "'<p class=\"rec-why\">\\''+esc(r.anchorTitle)+'\\'")
 recs = recs.replace("r.it.", "r.item.").replace("r.it,", "r.item,")
-recs = rep(recs, "검색어와 직접 맞지 않아 목록에는 없던 자료예요.", "제목·본문에 함께 나오는 핵심 단어로 유사도를 재요.")
+recs = rep(recs, "검색어와 직접 맞지 않아 목록에는 없던 자료예요.", "제목·본문에 함께 나오는 핵심 단어와 내용의 뜻으로 유사도를 재요.")
+recs = rep(recs, "(r.inTitle?'제목·본문':'본문')+'에서 '+r.words.map(function(w){return '\\''+esc(w)+'\\'';}).join(', ')+' 내용이 비슷해요</p>'", "whyText(r)+'</p>'")
 recs = rep(recs, "'<span class=\"lv '+(r.pct>=55?'h':'m')+'\">연관도 '+r.pct+'%</span>", "(r.inResults?'<span class=\"when\">검색 결과에도 있음</span>':'')+'<span class=\"lv '+(r.pct>=55?'h':'m')+'\">연관도 '+r.pct+'%</span>")
 
 searchview = cut(js, 'function markOpened', '/* ================= 자료 상세 (FR-VIEW) ================= */')

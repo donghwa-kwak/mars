@@ -22,6 +22,7 @@ RUNNING = (Status.QUEUED, Status.CONVERTING, Status.INDEXING, Status.ANALYZING)
 # 단계 번호: 0=파일 읽기부터, 1=검색 준비부터, 2=AI 분석부터
 STEP_CONVERT, STEP_INDEX, STEP_ANALYZE = 0, 1, 2
 STEP_TRANSLATE = 9   # 번역 작업(정리 흐름과 따로, 원할 때만)
+STEP_REINDEX = 8     # 검색 색인만 다시 만들기(임베딩 모델이 바뀌었을 때, AI 재분석 없음)
 
 DOMAINS: dict[str, str] = {"life": "생활", "work": "회사", "school": "학교", "etc": "스크랩"}
 

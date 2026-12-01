@@ -145,3 +145,71 @@ def test_흔한_단어_하나만_맞는_자료는_검색_결과에서_뺀다():
     drain(p)
     _, res = SearchItems(p).execute("분실물 서비스 계획")
     assert [r.item.title for r in res] == ["분실물 서비스 계획서"]
+
+
+# ---- 연관도 검증에서 찾은 문제(2026-12-01): 복합어 중복, 영어 기능어, 흔한 단어 기준 ----
+import pytest
+
+from mars.adapters.text import SimpleTokenizer
+from mars.application.search import _Corpus
+
+
+class KiwiLike(SimpleTokenizer):
+    """Kiwi처럼 복합어와 그 부분을 함께 돌려준다(수강신청 → 수강신청·수강·신청)."""
+    PARTS = {"수강신청": ["수강", "신청"], "건강검진": ["건강", "검진"], "한강로": ["한강"]}
+
+    def nouns(self, text):
+        out = []
+        for w in super().nouns(text):
+            out.append(w)
+            out.extend(self.PARTS.get(w, []))
+        return out
+
+
+def _kiwi_ports():
+    """Kiwi처럼 나누는 형태소 분석 + 태그를 붙이지 않는 가짜 AI(가짜 AI의 거친 태그 규칙이 근거를 흐리지 않게)."""
+    from mars.adapters.fake_ai import FakeAi
+
+    class NoTagAi(FakeAi):
+        def analyze(self, title, text, images, model):
+            a = super().analyze(title, text, images, model)
+            a.tags, a.summary_long = [], ""
+            return a
+
+    p = ports(ai=NoTagAi())
+    p.tokenizer = KiwiLike()
+    return p
+
+
+def test_복합어_하나만_겹치면_연관으로_보지_않는다():
+    p = _kiwi_ports()
+    upload(p, "DB 정규화 과제.md", "# DB 정규화 과제\n\n수강신청 테이블을 BCNF로 분해한다. 학번 과목코드 함수 종속")
+    upload(p, "수강신청 안내문.md", "# 수강신청 안내문\n\n수강신청 기간과 학점 상한, 정정 기간 안내")
+    upload(p, "DB 기출.md", "# DB 기출 정리\n\nBCNF 분해 문제와 함수 종속, 정규화 단계")
+    for i in range(4):
+        upload(p, f"기타{i}.md", f"# 기타 자료 {i}\n\n날씨 산책 요리 음악 {i}")
+    drain(p)
+    db = next(i for i in p.items.all() if i.title.startswith("DB 정규화"))
+    titles = [r.item.title for r in Recommend(p).execute("k", [], [db.id])]
+    assert "수강신청 안내문" not in titles and "DB 기출" in titles
+
+
+def test_영어_기능어는_근거가_아니다():
+    p = ports()
+    upload(p, "Astro paper.md", "# Galaxy survey\n\nThe gamma rays are absorbed on the way to the observer from the source at high redshift.")
+    upload(p, "Transformer notes.md", "# Transformer notes\n\nThe attention is applied to the tokens from the encoder at each layer on the input.")
+    for i in range(4):
+        upload(p, f"other{i}.md", f"# Other {i}\n\nWeather walking cooking music {i}")
+    drain(p)
+    astro = next(i for i in p.items.all() if i.title.startswith("Astro"))
+    assert Recommend(p).execute("k", [], [astro.id]) == []
+    c = _Corpus(p, [i for i in p.items.all() if i.searchable])
+    assert c._usable_words(["the", "to", "DB", "AP", "MFA", "gamma"]) == ["DB", "AP", "MFA", "gamma"]
+
+
+def test_흔한_단어_기준은_자료_수의_25퍼센트():
+    p = ports()
+    c = _Corpus(p, [])
+    c.n = 40
+    c.max_df = _Corpus.common_limit(40)
+    assert c.max_df == 10 and _Corpus.common_limit(7) == pytest.approx(4.2) and _Corpus.common_limit(4) == 2.4

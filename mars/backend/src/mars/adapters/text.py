@@ -89,8 +89,8 @@ class TeiEmbedder:
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         out: list[list[float]] = []
-        for i in range(0, len(texts), 16):
-            batch = [t[:4000] or " " for t in texts[i:i + 16]]
+        for i in range(0, len(texts), 8):            # embedder의 --max-client-batch-size와 맞춘다
+            batch = [t[:4000] or " " for t in texts[i:i + 8]]
             r = self._http.post("/embed", json={"inputs": batch, "normalize": True, "truncate": True})
             r.raise_for_status()
             out.extend(r.json())
