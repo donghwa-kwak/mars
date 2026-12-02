@@ -190,3 +190,8 @@ class AiCallLog(Protocol):
 
 class ArchiveWriter(Protocol):
     def zip(self, files: Iterable[tuple[str, bytes]]) -> bytes: ...
+
+
+class PdfWriter(Protocol):
+    """제목·정보 줄·마크다운 본문으로 PDF 파일을 만든다(번역본 내려받기)."""
+    def document(self, title: str, meta: list[str], markdown: str) -> bytes: ...

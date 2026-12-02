@@ -20,6 +20,7 @@ server = [
   "pypdfium2>=4.30",
   "trafilatura>=1.12",
   "claude-agent-sdk>=0.1",
+  "fpdf2>=2.8",
 ]
 dev = ["pytest>=8", "import-linter>=2.1"]
 

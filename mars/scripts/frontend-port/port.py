@@ -304,6 +304,15 @@ for bad in ['runPipeline(', 'addItem(', 'record(', 'classify(', 'search(q)', 're
     if bad in out:
         idx = out.index(bad)
         raise SystemExit(f'남은 흉내 코드: {bad} …{out[max(0,idx-120):idx+60]}')
+# 화면 이름: ‘최근 자료’ → ‘최근 자료 및 자료 추가’(자료를 올리는 곳이기도 해서). 주석 줄은 그대로 둔다.
+INBOX_NAME = '최근 자료 및 자료 추가'
+body = rep(body, '최근 자료<span class="cnt" id="c-inbox">', INBOX_NAME + '<span class="cnt" id="c-inbox">')
+def _rename(line):
+    if line.lstrip().startswith('/*'):
+        return line
+    # 한 번에 바꾼다(바꾼 글을 다시 바꾸지 않게). 문장 속(…에서/…의)은 따옴표로 묶는다.
+    return re.sub(r'최근 자료(에서|의)?', lambda m: f'‘{INBOX_NAME}’{m.group(1)}' if m.group(1) else INBOX_NAME, line)
+out = '\n'.join(_rename(l) for l in out.split('\n'))
 os.makedirs(OUT, exist_ok=True)
 open(os.path.join(OUT, 'app.js'), 'w', encoding='utf-8').write(out)
 open(os.path.join(OUT, 'app.css'), 'w', encoding='utf-8').write(css.strip() + '\n[hidden]{display:none!important}\n.muted{color:var(--muted)}\n' + HIST_CSS)

@@ -277,7 +277,11 @@ function drawerTabs(it){
 function translationTab(it){
   return '<div class="note">'+(LANG[it.lang]||'외국어')+' 원문을 Claude('+esc(it.translationModel||'')+')가 한국어로 옮겼어요'+(it.translatedAt?' · '+fdate(it.translatedAt):'')+'. 원문은 ‘미리보기’에 그대로 있어요.</div>'+
     '<div class="paper mdv trtext">'+mdToHtml(it.translation)+'</div>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="trcopy">번역 복사</button><button class="btn sm ghost" type="button" id="trdel">번역본 지우기</button></div>';
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+      '<a class="btn sm primary trsave" data-fmt="PDF" href="/api/items/'+encodeURIComponent(it.id)+'/translation/download?fmt=pdf" download style="text-decoration:none">PDF로 저장</a>'+
+      '<a class="btn sm trsave" data-fmt="TXT" href="/api/items/'+encodeURIComponent(it.id)+'/translation/download?fmt=txt" download style="text-decoration:none">TXT로 저장</a>'+
+      '<button class="btn sm" type="button" id="trcopy">번역 복사</button><button class="btn sm ghost" type="button" id="trdel">번역본 지우기</button></div>'+
+    '<p class="sub" style="margin:6px 0 0">저장 버튼을 누르면 브라우저의 <b>다운로드</b> 폴더에 저장돼요. PDF는 보거나 제출할 때, TXT는 다른 곳에 붙여 넣을 때 좋아요. 원문은 MARS에 그대로 있어요.</p>';
 }
 function translationBox(it){
   var st=it.translationStatus, pr=it.translationProgress||[0,0], pct=pr[1]?Math.round(pr[0]/pr[1]*100):0;
@@ -311,6 +315,7 @@ function bindTranslation(it,root){
   if(cancel) cancel.onclick=function(){ api('DELETE','/api/items/'+it.id+'/translation').then(function(){ toast('번역을 취소했어요.'); return reload(); }); };
   var del=$('#trdel',root);
   if(del) del.onclick=function(){ api('DELETE','/api/items/'+it.id+'/translation').then(function(){ drawerTab='preview'; toast('번역본을 지웠어요. 원문은 그대로예요.'); return reload(); }); };
+  $$('.trsave',root).forEach(function(a){ a.onclick=function(){ toast('번역본을 '+a.getAttribute('data-fmt')+' 파일로 다운로드 폴더에 저장해요. 브라우저의 다운로드 목록에서도 열 수 있어요.'); }; });
   var copy=$('#trcopy',root);
   if(copy) copy.onclick=function(){ try{ navigator.clipboard.writeText(it.translation).then(function(){ toast('번역을 복사했어요.'); }); }catch(e){ toast('복사하지 못했어요.'); } };
   $$('.trbox [data-dt]',root).forEach(function(b){ b.onclick=function(){ drawerTab='tr'; renderDrawer(); }; });

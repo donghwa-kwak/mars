@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import re
 import time
+from datetime import datetime, timedelta, timezone
 
 from mars.domain.language import lang_of
 from mars.domain.model import STEP_TRANSLATE, Item, Status
@@ -15,6 +16,7 @@ from mars.domain import policies as P
 
 from .context import Ports
 from .ingest import Invalid, NotFound
+from .items import Download
 from .ports import AiCall, AiLimitReached, AiUnavailable, Job
 
 CHUNK_CHARS = 6000              # 번역 한 번에 보내는 글자 수
@@ -178,6 +180,42 @@ class CancelTranslation:
             reindex(self.p, it)
         self.p.changed(it.id)
         return it
+
+
+# ---------------- 번역본 내려받기 ----------------
+LANG_NAMES = {"en": "영어", "ja": "일본어", "zh": "중국어", "other": "외국어"}
+KST = timezone(timedelta(hours=9))
+
+
+class DownloadTranslation:
+    """번역본을 파일로 내려준다. 브라우저가 ‘다운로드’ 폴더에 저장한다. 이름은 ‘원래 이름_한국어 번역.pdf|txt’.
+    - pdf: 글꼴을 넣은 PDF(PdfWriter 포트)
+    - txt: 메모장에서도 한글이 깨지지 않게 UTF-8(BOM)"""
+
+    FORMATS = ("txt", "pdf")
+
+    def __init__(self, ports: Ports):
+        self.p = ports
+
+    def execute(self, item_id: str, fmt: str = "txt") -> Download:
+        if fmt not in self.FORMATS:
+            raise Invalid("PDF나 TXT로만 내려받을 수 있어요.")
+        it = self.p.items.get(item_id)
+        if not it or it.deleted:
+            raise NotFound(item_id)
+        if it.translation_status != "done" or not it.translation:
+            raise Invalid("아직 번역본이 없어요. 먼저 한국어로 번역해 주세요.")
+        stem = re.sub(r"\.[A-Za-z0-9]{1,6}$", "", P.download_name(it)) or "자료"
+        when = (datetime.fromtimestamp(it.translated_at / 1000, tz=KST).strftime("%Y-%m-%d %H:%M")
+                if it.translated_at else "")
+        meta = [f"원문: {it.original_name or it.title} ({LANG_NAMES.get(it.lang or '', '외국어')})",
+                "번역: Claude" + (f" {it.translation_model}" if it.translation_model else "") + (f" · {when}" if when else ""),
+                "MARS에서 내려받은 한국어 번역본입니다. 원문은 MARS에 그대로 있어요."]
+        name = f"{stem}_한국어 번역.{fmt}"
+        if fmt == "pdf":
+            return Download(name, self.p.pdf.document(it.title, meta, it.translation.strip()), "application/pdf")
+        body = "\n".join([f"제목: {it.title}", *meta, "", ""]) + it.translation.strip() + "\n"
+        return Download(name, "﻿".encode("utf-8") + body.encode("utf-8"), "text/plain; charset=utf-8")
 
 
 # ---------------- worker의 번역 작업 ----------------

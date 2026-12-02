@@ -310,3 +310,14 @@ class ZipArchive:
             for name, data in files:
                 z.writestr(name, data)
         return buf.getvalue()
+
+
+class RecordingPdf:
+    """테스트용 PDF: 받은 내용을 기록하고 PDF 머리말이 붙은 바이트를 돌려준다(실제 그리기는 adapters.pdf)."""
+
+    def __init__(self) -> None:
+        self.made: list[dict] = []
+
+    def document(self, title: str, meta: list[str], markdown: str) -> bytes:
+        self.made.append({"title": title, "meta": list(meta), "markdown": markdown})
+        return ("%PDF-1.4\n% test\n" + "\n".join([title, *meta, markdown])).encode("utf-8")

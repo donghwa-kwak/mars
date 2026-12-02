@@ -135,7 +135,7 @@ function renderInbox(v){
   var list=tab==='all'?all.slice(0,state.inboxLimit):tab==='fail'?all.filter(function(i){return i.status==='failed'||i.retrying||i.recovered;}):S[tab];
   var running=S.queued.length+S.converting.length+S.indexing.length+S.analyzing.length;
   var h='<div class="wrap">';
-  h+='<div class="vhead"><div><h1 class="vt">최근 자료</h1><p class="vsub">올린 자료가 어디까지 정리됐는지 한눈에 보고, 실패한 자료는 여기서 바로 다시 시도합니다.</p></div></div>';
+  h+='<div class="vhead"><div><h1 class="vt">최근 자료 및 자료 추가</h1><p class="vsub">올린 자료가 어디까지 정리됐는지 한눈에 보고, 실패한 자료는 여기서 바로 다시 시도합니다.</p></div></div>';
   h+='<section class="drop" id="dz"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg></div>'+
      '<div style="min-width:0"><h2>아무 파일이나 끌어다 놓으세요</h2><p>화면 어디에 놓아도 됩니다. 여러 파일을 한 번에 끌어와도 되고, 파일 고르기 창에서는 <b>Ctrl</b>·<b>Shift</b>로 여러 개를 고를 수 있어요. <b>Ctrl+V</b>로 스크린샷·글·링크도 바로 저장됩니다.</p>'+
      '<div class="fmts">'+['PDF','Word','Excel','PPT','한글 hwp·hwpx','이미지','스캔본','MD·TXT','URL','유튜브','카톡 대화'].map(function(f){return '<span class="fmt">'+f+'</span>';}).join('')+'</div></div>'+
@@ -385,7 +385,7 @@ document.addEventListener('paste',function(e){
   var txt=(cd.getData('text')||'').trim(); if(!txt) return;
   e.preventDefault();
   api('POST','/api/items/paste',{text:txt}).then(function(){
-    toast('붙여넣은 내용을 저장했습니다.', state.route!=='inbox'?'최근 자료':null, function(){go('inbox');});
+    toast('붙여넣은 내용을 저장했습니다.', state.route!=='inbox'?'최근 자료 및 자료 추가':null, function(){go('inbox');});
     return reload();
   });
 });
@@ -792,7 +792,7 @@ function reload(){
       /* 한꺼번에 많이 끝나면 알림 하나로 묶는다 */
       if(moved.length>3){
         var nd=moved.filter(function(i){return i.status==='done';}).length, nf=moved.filter(function(i){return i.status==='failed';}).length;
-        toast(nd+'개를 정리했습니다'+(nf?' · 실패 '+nf+'개':''), nf?'실패 보기':'최근 자료', function(){ state.inboxTab=nf?'fail':'all'; go('inbox'); render(); });
+        toast(nd+'개를 정리했습니다'+(nf?' · 실패 '+nf+'개':''), nf?'실패 보기':'최근 자료 및 자료 추가', function(){ state.inboxTab=nf?'fail':'all'; go('inbox'); render(); });
         if(moved.some(function(i){return i.status==='waitai';})) state.aiPaused=true;
       } else moved.forEach(function(it){ announce(prev[it.id],it); });
       list.forEach(function(it){ var o=prev[it.id]; if(!o||o.translationStatus===it.translationStatus) return;
@@ -845,7 +845,7 @@ function acceptFiles(files,isFolder){
     total.duplicates.forEach(function(d){ toast('\''+d.name+'\'은(는) 이미 저장된 파일입니다.','저장된 자료 열기',function(){openDrawer(d.existingId);}); });
     total.rejected.forEach(function(d){ toast('\''+d.name+'\' '+d.reason); });
     var n=total.created.length-total.sameName.length;
-    if(n>0 && state.route!=='inbox') toast(n+'개를 올렸습니다. 최근 자료에서 진행 상황을 볼 수 있어요.','최근 자료',function(){go('inbox');});
+    if(n>0 && state.route!=='inbox') toast(n+'개를 올렸습니다. ‘최근 자료 및 자료 추가’에서 진행 상황을 볼 수 있어요.','최근 자료 및 자료 추가',function(){go('inbox');});
     if(state.route==='inbox') state.inboxTab='all';
     return reload().then(function(){ if(total.sameName.length) openSameName(total.sameName); });
   });
@@ -883,7 +883,7 @@ function openSameName(list){
     '<div class="mbody"><ul class="dllist">'+
       '<li><span class="fmt">기존</span><span class="t">'+esc(old.title||cur.name)+'</span><span class="when">'+(old.saved?fdate(old.saved):'')+' · '+fsize(old.size||0)+'</span></li>'+
       '<li><span class="fmt">새 파일</span><span class="t">'+esc(neu.title||cur.name)+'</span><span class="when">지금 · '+fsize(neu.size||0)+'</span></li></ul>'+
-    '<div class="note">새 버전으로 묶으면 목록과 검색에는 최신본만 보이고, 이전본은 자료 상세의 ‘버전’에서 볼 수 있어요. 창을 닫으면 최근 자료의 ‘확인 필요’에 남아 나중에 고를 수 있어요.</div>'+
+    '<div class="note">새 버전으로 묶으면 목록과 검색에는 최신본만 보이고, 이전본은 자료 상세의 ‘버전’에서 볼 수 있어요. 창을 닫으면 ‘최근 자료 및 자료 추가’의 ‘확인 필요’에 남아 나중에 고를 수 있어요.</div>'+
     (rest?'<label class="switch"><input type="checkbox" id="snall"> 나머지 '+rest+'개도 같게</label>':'')+
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" data-sn="version">새 버전으로 묶기</button><button class="btn" type="button" data-sn="separate">별개 자료로 저장</button><button class="btn ghost" type="button" data-sn="cancel">취소</button></div>'+
     '</div></div>';
@@ -1038,7 +1038,11 @@ function drawerTabs(it){
 function translationTab(it){
   return '<div class="note">'+(LANG[it.lang]||'외국어')+' 원문을 Claude('+esc(it.translationModel||'')+')가 한국어로 옮겼어요'+(it.translatedAt?' · '+fdate(it.translatedAt):'')+'. 원문은 ‘미리보기’에 그대로 있어요.</div>'+
     '<div class="paper mdv trtext">'+mdToHtml(it.translation)+'</div>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="trcopy">번역 복사</button><button class="btn sm ghost" type="button" id="trdel">번역본 지우기</button></div>';
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+      '<a class="btn sm primary trsave" data-fmt="PDF" href="/api/items/'+encodeURIComponent(it.id)+'/translation/download?fmt=pdf" download style="text-decoration:none">PDF로 저장</a>'+
+      '<a class="btn sm trsave" data-fmt="TXT" href="/api/items/'+encodeURIComponent(it.id)+'/translation/download?fmt=txt" download style="text-decoration:none">TXT로 저장</a>'+
+      '<button class="btn sm" type="button" id="trcopy">번역 복사</button><button class="btn sm ghost" type="button" id="trdel">번역본 지우기</button></div>'+
+    '<p class="sub" style="margin:6px 0 0">저장 버튼을 누르면 브라우저의 <b>다운로드</b> 폴더에 저장돼요. PDF는 보거나 제출할 때, TXT는 다른 곳에 붙여 넣을 때 좋아요. 원문은 MARS에 그대로 있어요.</p>';
 }
 function translationBox(it){
   var st=it.translationStatus, pr=it.translationProgress||[0,0], pct=pr[1]?Math.round(pr[0]/pr[1]*100):0;
@@ -1072,6 +1076,7 @@ function bindTranslation(it,root){
   if(cancel) cancel.onclick=function(){ api('DELETE','/api/items/'+it.id+'/translation').then(function(){ toast('번역을 취소했어요.'); return reload(); }); };
   var del=$('#trdel',root);
   if(del) del.onclick=function(){ api('DELETE','/api/items/'+it.id+'/translation').then(function(){ drawerTab='preview'; toast('번역본을 지웠어요. 원문은 그대로예요.'); return reload(); }); };
+  $$('.trsave',root).forEach(function(a){ a.onclick=function(){ toast('번역본을 '+a.getAttribute('data-fmt')+' 파일로 다운로드 폴더에 저장해요. 브라우저의 다운로드 목록에서도 열 수 있어요.'); }; });
   var copy=$('#trcopy',root);
   if(copy) copy.onclick=function(){ try{ navigator.clipboard.writeText(it.translation).then(function(){ toast('번역을 복사했어요.'); }); }catch(e){ toast('복사하지 못했어요.'); } };
   $$('.trbox [data-dt]',root).forEach(function(b){ b.onclick=function(){ drawerTab='tr'; renderDrawer(); }; });
@@ -1116,7 +1121,7 @@ function renderJobsNow(v){
     '</tbody></table></div></section>';
   if(O.ai.recent && O.ai.recent.length) h+='<section class="card"><div class="scrollx"><table class="tbl"><thead><tr><th>AI 호출 시각</th><th>할 일</th><th>모델</th><th class="num">걸린 시간</th><th>결과</th></tr></thead><tbody>'+
     O.ai.recent.map(function(r){ return '<tr><td>'+tstr(r.at)+'</td><td>'+({analyze:'자료 분석',answer:'AI 답변'}[r.task]||esc(r.task))+'</td><td>'+esc(r.model)+'</td><td class="num">'+(r.ms/1000).toFixed(1)+'초</td><td>'+(r.ok?'<span class="badge b-ok">성공</span>':'<span class="badge b-warn">'+(r.note==='limit'?'한도':'실패')+'</span>')+'</td></tr>'; }).join('')+'</tbody></table></div></section>';
-  h+='<div class="note">실패해도 원본 파일은 그대로 보관됩니다. 실패한 자료는 최근 자료의 ‘실패’ 칸에서 다시 시도하거나 파일을 바꿀 수 있어요.</div></div>';
+  h+='<div class="note">실패해도 원본 파일은 그대로 보관됩니다. 실패한 자료는 ‘최근 자료 및 자료 추가’의 ‘실패’ 칸에서 다시 시도하거나 파일을 바꿀 수 있어요.</div></div>';
   v.innerHTML=h;
   $$('[data-open]',v).forEach(function(b){b.onclick=function(){openDrawer(b.dataset.open);};});
   $$('[data-retry]',v).forEach(function(b){b.onclick=function(){retry(b.dataset.retry);};});

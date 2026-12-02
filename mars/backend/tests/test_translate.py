@@ -6,8 +6,8 @@ from mars.application.items import Overview
 from mars.application.pipeline import Reanalyze
 from mars.application.ports import AiCall, AiLimitReached
 from mars.application.search import SearchItems
-from mars.application.translate import (CHUNK_CHARS, EstimateTranslation, RequestTranslation, avg_job_seconds,
-                                        split_for_translation)
+from mars.application.translate import (CHUNK_CHARS, DownloadTranslation, EstimateTranslation, RequestTranslation,
+                                        avg_job_seconds, split_for_translation)
 from mars.domain.language import lang_of
 
 from helpers import drain, ports, upload
@@ -160,3 +160,77 @@ def test_진행_상황에_남은_정리_시간_예상():
     upload(p, "b.md", "나")
     ov = Overview(p).execute()
     assert ov["queue"] == 2 and ov["eta"]["seconds"] == pytest.approx(2 * (9 + 2), abs=2)
+
+
+class TestDownloadTranslation:
+    """번역본을 내 PC에 .txt 파일로 내려받기(브라우저 다운로드 → ‘다운로드’ 폴더)."""
+
+    def done(self):
+        p = foreign()
+        it = by_title(p, "minutes")
+        RequestTranslation(p).execute(it.id)
+        drain(p)
+        return p, p.items.get(it.id)
+
+    def test_원래_이름_뒤에_한국어_번역을_붙인_txt로_내려받는다(self):
+        p, it = self.done()
+        d = DownloadTranslation(p).execute(it.id)
+        assert d.filename == "minutes_한국어 번역.txt"
+        assert d.media_type == "text/plain; charset=utf-8"
+        text = d.data.decode("utf-8-sig")
+        assert d.data.startswith(b"\xef\xbb\xbf")                 # 메모장에서도 한글이 깨지지 않게
+        assert it.translation in text and "영어" in text and it.title in text
+
+    def test_번역본이_없으면_내려받을_수_없다(self):
+        p = foreign()
+        with pytest.raises(Invalid):
+            DownloadTranslation(p).execute(by_title(p, "minutes").id)
+
+    def test_파일_이름에_쓸_수_없는_글자는_바꾼다(self):
+        p = ports()
+        upload(p, "a:b?.md", EN)
+        drain(p)
+        it = p.items.all()[0]
+        RequestTranslation(p).execute(it.id)
+        drain(p)
+        name = DownloadTranslation(p).execute(it.id).filename
+        assert name.endswith("_한국어 번역.txt") and not any(c in name for c in ':?"<>|/' + "\\")
+
+    def test_HTTP로_첨부파일_이름과_함께_내려준다(self):
+        pytest.importorskip("fastapi")
+        from urllib.parse import quote
+        from fastapi.testclient import TestClient
+        from mars.http.api import create_app
+        p, it = self.done()
+        c = TestClient(create_app(p))
+        r = c.get(f"/api/items/{it.id}/translation/download")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
+        assert r.headers["content-disposition"] == f"attachment; filename*=UTF-8''{quote('minutes_한국어 번역.txt')}"
+        assert it.translation in r.content.decode("utf-8-sig")
+        assert c.get(f"/api/items/{by_title(p, '予約').id}/translation/download").status_code == 400
+
+    # ---- PDF로 내려받기 ----
+    def test_PDF로도_내려받는다(self):
+        p, it = self.done()
+        d = DownloadTranslation(p).execute(it.id, "pdf")
+        assert d.filename == "minutes_한국어 번역.pdf" and d.media_type == "application/pdf"
+        assert d.data.startswith(b"%PDF")
+        doc = p.pdf.made[-1]                                       # PDF에 넘긴 내용: 제목·정보 줄·번역문
+        assert doc["title"] == it.title and doc["markdown"] == it.translation
+        assert any("영어" in line for line in doc["meta"]) and any("Claude" in line for line in doc["meta"])
+
+    def test_모르는_형식은_거절한다(self):
+        p, it = self.done()
+        with pytest.raises(Invalid):
+            DownloadTranslation(p).execute(it.id, "hwp")
+
+    def test_HTTP로_PDF를_내려준다(self):
+        pytest.importorskip("fastapi")
+        from urllib.parse import quote
+        from fastapi.testclient import TestClient
+        from mars.http.api import create_app
+        p, it = self.done()
+        r = TestClient(create_app(p)).get(f"/api/items/{it.id}/translation/download?fmt=pdf")
+        assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+        assert r.headers["content-disposition"] == f"attachment; filename*=UTF-8''{quote('minutes_한국어 번역.pdf')}"
+        assert r.content.startswith(b"%PDF")

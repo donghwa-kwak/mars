@@ -20,7 +20,8 @@ def build_for_tests(clock=None, ai=None, embedder=None) -> Ports:
                  embedder=embedder or HashEmbedder(), tokenizer=SimpleTokenizer(), index=m.MemoryIndex(),
                  jobs=m.MemoryJobs(), events=m.MemoryEvents(), settings=m.MemorySettings(Settings()),
                  feedback=m.MemoryFeedback(), ai_log=m.MemoryAiLog(), archive=m.ZipArchive(),
-                 clock=clock or m.FixedClock(1_764_300_000_000), ids=m.SeqIds(), history=m.MemoryHistory())
+                 clock=clock or m.FixedClock(1_764_300_000_000), ids=m.SeqIds(), history=m.MemoryHistory(),
+                 pdf=m.RecordingPdf())
 
 
 def _ai():
@@ -63,7 +64,8 @@ def build(role: str = "app") -> Ports:
         return Ports(items=m.MemoryItems(), blobs=m.MemoryBlobs(), converter=Converter(), ai=ai, embedder=emb,
                      tokenizer=tok, index=m.MemoryIndex(), jobs=m.MemoryJobs(), events=m.MemoryEvents(),
                      settings=m.MemorySettings(), feedback=m.MemoryFeedback(), ai_log=m.MemoryAiLog(),
-                     archive=m.ZipArchive(), clock=m.SystemClock(), ids=m.UuidIds(), history=m.MemoryHistory())
+                     archive=m.ZipArchive(), clock=m.SystemClock(), ids=m.UuidIds(), history=m.MemoryHistory(),
+                     pdf=_pdf())
     from mars.adapters import postgres as pg
     from mars.adapters.fs_blobs import FileBlobs
     db = pg.Database(_env("DATABASE_URL", "postgresql://mars:mars@db:5432/mars"))
@@ -72,7 +74,13 @@ def build(role: str = "app") -> Ports:
                  converter=Converter(), ai=ai, embedder=emb, tokenizer=tok, index=pg.PgIndex(db, emb.dim),
                  jobs=pg.PgJobs(db), events=pg.PgEvents(db), settings=pg.PgSettings(db), feedback=pg.PgFeedback(db),
                  ai_log=pg.PgAiLog(db), archive=m.ZipArchive(), clock=m.SystemClock(), ids=m.UuidIds(),
-                 history=pg.PgHistory(db))
+                 history=pg.PgHistory(db), pdf=_pdf())
+
+
+def _pdf():
+    """번역본 PDF: 도커 이미지의 한글·일본어 글꼴로 그린다."""
+    from mars.adapters.pdf import FpdfWriter
+    return FpdfWriter()
 
 
 def _app_ai():

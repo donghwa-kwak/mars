@@ -6,6 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl tzdata \
+    # 번역본 PDF용 글꼴: 한글(나눔고딕) · 일본어(IPA고딕) · 기호(DejaVu)
+    fonts-nanum fonts-ipafont-gothic fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
