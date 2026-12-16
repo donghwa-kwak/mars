@@ -179,8 +179,13 @@ searchview = rep(searchview, "  var S=search(q), P=S.P, res=S.res;\n  var und=[]
   if(!S){ v.innerHTML='<div class="wrap"><div class="vhead"><h1 class="vt">"'+esc(q)+'"</h1></div><div class="empty">찾는 중…</div></div>'; runSearch(q,key).then(function(){ if(state.route==='search' && state.q===q) renderSearch($('#view')); }); return; }
   var res=S.res, und=S.understood, P={toks:S.terms};""")
 searchview = rep(searchview, "  if(state.mode==='ans' && !state.aiPaused) h+=renderAnswer(q,res);", "  if(state.mode==='ans' && !state.aiPaused) h+='<div id=\"ans\">'+renderAnswer(q,key)+'</div>';")
-# 연관성이 높은 자료 카드는 검색 결과 목록 바로 위(사용자 요청)
-searchview = rep(searchview, "  if(res.length) h+=renderRecs(q,res);\n", "  if(res.length) h+='<div id=\"recs\">'+(S.recs?renderRecs(q,S.recs):'')+'</div>';\n")
+# 검색한 자료가 먼저 보이게(사용자 요청): 연관 자료 카드는 위쪽 결과 3개 다음, 결과가 3개 이하면 목록 다음
+searchview = rep(searchview, "  if(res.length) h+=renderRecs(q,res);\n", "")
+searchview = rep(searchview, "    res.slice(0,30).forEach(function(r){\n",
+                 "    var recsBox='<div id=\"recs\">'+(S.recs?renderRecs(q,S.recs):'')+'</div>';\n"
+                 "    res.slice(0,30).forEach(function(r,ri){\n"
+                 "      if(ri===3) h+='</div></section>'+recsBox+'<section class=\"card\"><div class=\"list\">';\n")
+searchview = rep(searchview, "    });\n    h+='</div></section>';\n  }", "    });\n    h+='</div></section>'+(res.length<=3?recsBox:'');\n  }")
 searchview = rep(searchview, "      var it=r.it, sn=bestSnippet(it,r.terms.length?r.terms:P.toks);", "      var it=r.it, sn={text:r.snippet,loc:r.loc};")
 searchview = rep(searchview, "  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open, sc=v.scrollTop; markOpened(q,id); renderSearch(v); v.scrollTop=sc; openDrawer(id); };});",
 """  $$('[data-open]',v).forEach(function(b){b.onclick=function(){ var id=b.dataset.open; markOpened(q,id); recordOpened(key,id); loadRecs(q,key); openDrawer(id); };});

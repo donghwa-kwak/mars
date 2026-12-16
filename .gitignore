@@ -1,0 +1,19 @@
+# 발표 자료(PPT·대본)는 저장소에 넣지 않는다
+발표/
+
+# 내 PC에서만 쓰는 기록(예시 파일을 올린 자료 ID)
+mars/samples/_올린기록.json
+
+# 비밀 정보와 실행 설정(mars/.gitignore에도 있음)
+.env
+mars/secrets/*
+!mars/secrets/.gitkeep
+
+# Python·편집기·Windows·Office 임시 파일
+__pycache__/
+*.pyc
+.pytest_cache/
+.claude/
+Thumbs.db
+desktop.ini
+~$*

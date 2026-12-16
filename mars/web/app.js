@@ -445,19 +445,20 @@ function renderSearch(v){
   if(state.aiPaused && state.mode!=='find') h+='<div class="banner"><b>AI 한도에 도달했습니다.</b> 요약과 AI 답변은 한도가 풀리면 다시 됩니다. 검색 목록은 그대로 볼 수 있어요.</div>';
   if(state.mode==='ans' && !state.aiPaused) h+='<div id="ans">'+renderAnswer(q,key)+'</div>';
   if(state.mode==='sum' && !state.aiPaused) h+=renderSummary(res);
-  if(res.length) h+='<div id="recs">'+(S.recs?renderRecs(q,S.recs):'')+'</div>';
   if(!res.length){
     h+='<section class="card"><div class="empty"><b style="color:var(--fg)">저장된 자료에서 찾지 못했습니다.</b><br>다른 표현으로 물어보거나 필터를 풀어보세요. 추측해서 답하지 않습니다.</div></section>';
   }else{
     h+='<section class="card"><div class="list">';
-    res.slice(0,30).forEach(function(r){
+    var recsBox='<div id="recs">'+(S.recs?renderRecs(q,S.recs):'')+'</div>';
+    res.slice(0,30).forEach(function(r,ri){
+      if(ri===3) h+='</div></section>'+recsBox+'<section class="card"><div class="list">';
       var it=r.it, sn={text:r.snippet,loc:r.loc};
       h+='<div class="res"><input type="checkbox" aria-label="요약에 포함" data-sel="'+it.id+'" '+(state.selected[it.id]?'checked':'')+'><div style="min-width:0">'+
         '<div class="rt"><button class="ititle" type="button" data-open="'+it.id+'">'+hl(it.title,r.terms)+'</button>'+(r.sem?'<span class="why">뜻이 비슷해서 찾음</span>':'')+'</div>'+
         '<div class="imeta">'+domChip(it.domain)+'<span>'+esc(it.type)+'</span><span class="fmt">'+esc(FMT[it.fmt])+'</span>'+langChip(it)+'<span class="when">'+fdate(it.saved)+' 저장</span></div>'+
         '<p class="snip"><span class="loc">'+esc(sn.loc)+'</span>'+hl(sn.text,r.terms)+'</p></div></div>';
     });
-    h+='</div></section>';
+    h+='</div></section>'+(res.length<=3?recsBox:'');
   }
   var nsel=Object.keys(state.selected).filter(function(k){return state.selected[k];}).length;
   if(nsel) h+='<div class="selbar"><span>'+nsel+'개 선택</span><button class="btn sm" type="button" id="sumsel">선택한 자료 요약</button><button class="btn sm" type="button" id="dlsel">원본 내려받기</button><button class="btn sm" type="button" id="clrsel" style="background:none;color:inherit;border-color:transparent">선택 해제</button></div>';
